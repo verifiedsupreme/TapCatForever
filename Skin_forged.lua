@@ -22,6 +22,8 @@ local C = {
   btn = { 0.165, 0.170, 0.186 }, btnDown = { 0.085, 0.088, 0.096 }, btnOff = { 0.095, 0.098, 0.105 }, btnSel = { 0.235, 0.195, 0.125 },
   btnText = { 0.86, 0.84, 0.79 },
   xp = { 0.62, 0.45, 0.19 },
+  ink = { 0.10, 0.075, 0.035 }, cta = { 0.86, 0.68, 0.36 }, ctaEdge = { 1.0, 0.88, 0.60 },
+  tabText = { 0.66, 0.65, 0.62 },
 }
 F.colors = C
 local GOLD_HEX = "e2bf72"
@@ -73,6 +75,18 @@ local OWN = {
   coins = { "Inter-Bold", 15, "", "text", true }, tiny = { "Inter-Medium", 9, "", "dim", false },
   crit = { "InterDisplay-Black", 30, "OUTLINE", "goldHi", false }, hit = { "InterDisplay-ExtraBold", 19, "OUTLINE", "white", false },
   sign = { "InterDisplay-ExtraBold", 15, "", "goldHi", true }, tile = { "Inter-SemiBold", 10, "", "muted", false },
+  -- a page's main action: dark text on a gold plate
+  cta = { "Inter-Bold", 12, "", "ink", false }, ctaHi = { "Inter-Bold", 12, "", "ink", false },
+  ctaSmall = { "Inter-Bold", 10, "", "ink", false }, ctaSmallHi = { "Inter-Bold", 10, "", "ink", false },
+  ctaLarge = { "InterDisplay-Bold", 16, "", "ink", false }, ctaLargeHi = { "InterDisplay-Bold", 16, "", "ink", false },
+  -- the stat card, the HUD pills, the profile card
+  statLabel = { "Inter-Bold", 8, "", "muted", false }, statVal = { "InterDisplay-Bold", 15, "", "white", true },
+  statValGold = { "InterDisplay-Bold", 15, "", "goldHi", true },
+  listLabel = { "Inter-Medium", 10, "", "muted", false }, listVal = { "Inter-SemiBold", 10, "", "text", false },
+  hud = { "InterDisplay-ExtraBold", 13, "", "white", true }, hudSub = { "Inter-Bold", 8, "", "goldHi", false },
+  pill = { "Inter-Bold", 12, "", "text", true }, pillLabel = { "Inter-SemiBold", 10, "", "muted", false },
+  level = { "InterDisplay-Black", 16, "", "goldHi", true }, profName = { "Inter-Bold", 11, "", "text", false },
+  hit2 = { "InterDisplay-Black", 24, "OUTLINE", "white", false }, crit2 = { "InterDisplay-Black", 38, "OUTLINE", "goldHi", false },
 }
 F.fonts = {}      -- GameFont* name -> our font object's name (the shared Text helper and the walker use it)
 F.own = {}        -- our own fonts by key
@@ -240,20 +254,53 @@ local BTN_SET = { btn = { "btn", "btnHi", "btnOff" }, btnSmall = { "btnSmall", "
                   btnLarge = { "btnLarge", "btnLargeHi", "btnLargeOff" }, btnHuge = { "btnHuge", "btnHugeHi", "btnHugeOff" } }
 local function fontName(f) if type(f) == "string" then return f end; return f and f.GetName and f:GetName() end
 
-local function buttonFonts(b, set)
-  local s = BTN_SET[set] or BTN_SET.btn
+BTN_SET.cta = { "cta", "ctaHi", "btnOff" }; BTN_SET.ctaSmall = { "ctaSmall", "ctaSmallHi", "btnSmallOff" }
+BTN_SET.ctaLarge = { "ctaLarge", "ctaLargeHi", "btnLargeOff" }
+local CTA_OF = { btn = "cta", btnSmall = "ctaSmall", btnLarge = "ctaLarge", btnHuge = "ctaLarge" }
+-- the label's fonts for the button's size (b.fgSize) and kind: dark on gold for the main action
+local function applyFonts(b)
+  local base = b.fgSize or "btn"
+  local set = (b.fgPrimary and not b.fgTab and not (b.IsEnabled and not b:IsEnabled())) and CTA_OF[base] or base
+  if b.fgSet == set then return end
   b.fgSet = set
+  local s = BTN_SET[set] or BTN_SET.btn
   b.__rawNormalFont(b, F.own[s[1]]); b.__rawHighlightFont(b, F.own[s[2]]); b.__rawDisabledFont(b, F.own[s[3]])
 end
+local function buttonFonts(b, size)
+  b.fgSize = size
+  applyFonts(b)
+end
+local function edgeShown(e, top, bottom, sides)
+  if not e then return end
+  e[1]:SetAlpha(top and 1 or 0); e[2]:SetAlpha(bottom and 1 or 0); e[3]:SetAlpha(sides and 1 or 0); e[4]:SetAlpha(sides and 1 or 0)
+end
 function F.ButtonState(b)
-  local sel = b.fgSelected
+  local on = not (b.IsEnabled and not b:IsEnabled())
+  local sel, tab, cta = b.fgSelected, b.fgTab, b.fgPrimary and not b.fgTab and on
+  applyFonts(b)
   local n = b.GetNormalTexture and b:GetNormalTexture()
-  if n then local c = sel and C.btnSel or C.btn; n:SetVertexColor(c[1], c[2], c[3], 1) end
+  if n then
+    if tab then
+      -- a tab: no plate, a warm light rising under the chosen one
+      n:SetTexture(A .. "glow_up")
+      if sel then n:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.16) else n:SetVertexColor(1, 1, 1, 0) end
+    elseif cta then
+      n:SetTexture(A .. "grad_v"); n:SetVertexColor(C.cta[1], C.cta[2], C.cta[3], 1)
+    else
+      n:SetTexture(A .. "grad_v"); local c = sel and C.btnSel or C.btn; n:SetVertexColor(c[1], c[2], c[3], 1)
+    end
+  end
   if b.fgSel then b.fgSel:SetShown(sel and true or false) end
-  if b.fgEdge then local c = (sel or b.fgPrimary) and C.goldDim or C.btnLine; b.fgEdge:Color(c[1], c[2], c[3], 1) end
+  if b.fgSheen then b.fgSheen:SetAlpha(tab and 0 or (cta and 0.35 or 1)) end
+  if b.fgEdge then
+    local c = tab and C.line or cta and C.ctaEdge or (sel and C.goldDim) or C.btnLine
+    b.fgEdge:Color(c[1], c[2], c[3], 1)
+    edgeShown(b.fgEdge, not tab, true, not tab)
+    edgeShown(b.fgHoverEdge, not tab, not tab, not tab)
+  end
   local fs = b.GetFontString and b:GetFontString()
   if fs and fs.SetTextColor and not (b.IsEnabled and not b:IsEnabled()) then
-    local c = sel and C.goldHi or C.btnText
+    local c = cta and C.ink or sel and (tab and C.white or C.goldHi) or tab and C.tabText or C.btnText
     fs:SetTextColor(c[1], c[2], c[3])
   end
 end
@@ -267,6 +314,7 @@ function F.StyleButton(b)
   b.fgEdge = Lines(b, "OVERLAY", C.btnLine, 1, 0)
   local sheen = Solid(b, "OVERLAY", 0, { 1, 1, 1 }, 0.06)
   sheen:SetPoint("TOPLEFT", 1, -1); sheen:SetPoint("TOPRIGHT", -1, -1); sheen:SetHeight(1)
+  b.fgSheen = sheen
   local glow = b:CreateTexture(nil, "HIGHLIGHT", nil, 0)
   glow:SetTexture(A .. "glow_up"); glow:SetPoint("TOPLEFT", 1, -1); glow:SetPoint("BOTTOMRIGHT", -1, 1)
   glow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.20); glow:SetBlendMode("ADD")
@@ -278,25 +326,28 @@ function F.StyleButton(b)
   -- a caller's GameFont* for the label (the small tab font, the Casino's big compact switch) picks our matching size
   b.SetNormalFontObject = function(self, f)
     local set = BTN_FONTS[fontName(f)]
-    if set then buttonFonts(self, (set:gsub("Off$", ""))); F.ButtonState(self) else self.__rawNormalFont(self, f) end
+    if set then self.fgSet = nil; buttonFonts(self, (set:gsub("Off$", ""))); F.ButtonState(self) else self.__rawNormalFont(self, f) end
   end
   b.SetHighlightFontObject = function(self, f) if not BTN_FONTS[fontName(f)] then self.__rawHighlightFont(self, f) end end
   b.SetDisabledFontObject = function(self, f) if not BTN_FONTS[fontName(f)] then self.__rawDisabledFont(self, f) end end
   buttonFonts(b, "btn")
   if b.SetPushedTextOffset then b:SetPushedTextOffset(1, -1) end
   local lock, unlock = b.LockHighlight, b.UnlockHighlight
-  b.LockHighlight = function(self) lock(self); self.fgSelected = true; F.ButtonState(self) end
-  b.UnlockHighlight = function(self) unlock(self); self.fgSelected = nil; F.ButtonState(self) end
+  -- a button that is ever chosen or unchosen is one of a row of tabs (or a toggle): the underline look
+  b.LockHighlight = function(self) lock(self); self.fgTab = true; self.fgSelected = true; F.ButtonState(self) end
+  b.UnlockHighlight = function(self) unlock(self); self.fgTab = true; self.fgSelected = nil; F.ButtonState(self) end
   local en, dis = b.Enable, b.Disable
   b.Enable = function(self) en(self); F.ButtonState(self) end
-  b.Disable = function(self) dis(self); local fs = self:GetFontString(); if fs then local c = C.dim; fs:SetTextColor(c[1], c[2], c[3]) end end
+  b.Disable = function(self) dis(self); F.ButtonState(self); local fs = self:GetFontString(); if fs then local c = C.dim; fs:SetTextColor(c[1], c[2], c[3]) end end
   b.SetEnabled = function(self, v) if v then self:Enable() else self:Disable() end end
   b.fgButton = true
 end
 -- a page's main action (the one the eye should land on) keeps a gold edge
-local PRIMARY = { "^Equip best", "^Open", "^Join", "^Claim", "^Start", "^Craft all", "^Choose", "^Spin", "^Deal", "^Browse" }
+local PRIMARY = { "^Equip best", "^Open", "^Join", "^Claim", "^Start", "^Craft all", "^Choose", "^Spin", "^Deal", "^Browse",
+                  "^Upgrade ", "^New game", "^Train all" }
 local function isPrimary(t)
   if type(t) ~= "string" then return false end
+  t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
   for _, p in ipairs(PRIMARY) do if t:find(p) then return true end end
   return false
 end
@@ -348,12 +399,15 @@ local function mapBorder(r, g, b, a)
   if near(r, g, b, 0.45, 0.40, 0.55) or near(r, g, b, 0.35, 0.32, 0.42) or near(r, g, b, 0.4, 0.4, 0.4) then
     return C.line[1], C.line[2], C.line[3], a
   end
+  if near(r, g, b, 1, 0.72, 0.3) then return C.goldDim[1], C.goldDim[2], C.goldDim[3], a end
   return r, g, b, a
 end
 local function mapBg(r, g, b, a)
   if near(r, g, b, 0.06, 0.05, 0.09) or near(r, g, b, 0.05, 0.05, 0.08) or near(r, g, b, 0.05, 0.04, 0.08) then
     return C.card[1], C.card[2], C.card[3], a
   end
+  -- the classic purple banners (the Cat family invite): a warm dark
+  if near(r, g, b, 0.10, 0.06, 0.14) then return 0.085, 0.072, 0.050, a end
   return r, g, b, a
 end
 local function mapText(r, g, b)
@@ -395,7 +449,25 @@ end
 
 function F.SkinRegion(r, parent)
   local kind = r.GetObjectType and r:GetObjectType()
-  if kind == "FontString" then F.SkinFontString(r); return end
+  if kind == "FontString" then
+    F.SkinFontString(r)
+    -- a profession spot's hand tool: its label sat on the row's bottom edge; the tool moves up to make room
+    local pick = parent and rawget(parent, "pick")
+    if pick and rawget(parent, "pickLabel") == r and pick.ClearAllPoints then
+      pick:ClearAllPoints(); pick:SetPoint("RIGHT", parent, "RIGHT", -130, 6)
+      r:ClearAllPoints(); r:SetPoint("TOP", pick, "BOTTOM", 0, 0); SetFont(r, "tiny")
+    end
+    return
+  end
+  if kind == "Texture" and parent and rawget(parent, "band") == r and not r.fgBand then
+    -- the Shop card's quality band: white (common) drawn as a quiet grey, the colours stay
+    r.fgBand = true
+    local raw = r.SetColorTexture
+    r.SetColorTexture = function(self, cr, cg, cb, ca)
+      if cr and cr > 0.95 and cg > 0.95 and cb > 0.95 then cr, cg, cb = C.lineHi[1], C.lineHi[2], C.lineHi[3] end
+      return raw(self, cr, cg, cb, ca)
+    end
+  end
   if kind ~= "Texture" then return end
   local p = pathOf(r)
   if not p then return end
@@ -578,6 +650,67 @@ local function headerLabel(parent, text, y)
   return fs
 end
 
+-- a header readout: a dark pill round an icon button and its count (the Treasure Bag, the Faire tickets). The
+-- button's own round glow (something waits) becomes a gold edge and a soft pulse on the pill.
+function F.HudPill(win, btn, level)
+  if not btn or btn.fgPill then return btn and btn.fgPill end
+  local p = CreateFrame("Frame", nil, win, TCF.UI.BT)
+  if p.SetBackdrop then
+    p:SetBackdrop(BD_HAIR); p:SetBackdropColor(0.035, 0.037, 0.042, 1); p:SetBackdropBorderColor(C.line[1], C.line[2], C.line[3], 1)
+  end
+  p:SetHeight(26)
+  if p.SetFrameLevel then p:SetFrameLevel(level or ((win:GetFrameLevel() or 1) + 2)) end
+  if btn.SetFrameLevel then btn:SetFrameLevel((p:GetFrameLevel() or 3) + 1) end
+  btn:SetSize(20, 20)
+  btn:SetHighlightTexture(A .. "hover_sq", "ADD")
+  local hlt = btn:GetHighlightTexture(); if hlt then hlt:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.9) end
+  local count = btn.count
+  if not count and btn.GetRegions then
+    for _, r in ipairs({ btn:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "FontString" then count = r end end
+  end
+  btn.fgCount = count
+  if count then SetFont(count, "pill"); count:SetJustifyH("RIGHT") end
+  local g = Tex(p, "BACKGROUND", -8, A .. "glow", C.gold[1], C.gold[2], C.gold[3], 0.5); g:SetBlendMode("ADD")
+  g:SetPoint("TOPLEFT", -22, 16); g:SetPoint("BOTTOMRIGHT", 22, -16); g:Hide()
+  local dot = Solid(p, "OVERLAY", 3, C.goldHi, 1); dot:SetSize(5, 5); dot:SetPoint("TOPRIGHT", -3, -3); dot:Hide()
+  function p:SetWaiting(on)
+    on = on and true or false
+    g:SetShown(on); dot:SetShown(on)
+    local c = on and C.gold or C.line
+    ;(self.__rawBorder or self.SetBackdropBorderColor)(self, c[1], c[2], c[3], 1)
+  end
+  local glow = btn.glow
+  if glow then
+    glow:SetVertexColor(1, 1, 1, 0); glow.SetVertexColor = function() end
+    local rawShown, rawShow, rawHide, rawAlpha = glow.SetShown, glow.Show, glow.Hide, glow.SetAlpha
+    glow.SetShown = function(self, v) rawShown(self, v); p:SetWaiting(v) end
+    glow.Show = function(self) rawShow(self); p:SetWaiting(true) end
+    glow.Hide = function(self) rawHide(self); p:SetWaiting(false) end
+    glow.SetAlpha = function(self, a) rawAlpha(self, a); g:SetAlpha(0.35 + (a or 0) * 0.6) end
+    p:SetWaiting(glow.IsShown and glow:IsShown())
+  end
+  btn.fgPill = p
+  return p
+end
+-- lay a pill out from its right edge: [icon][label][count], the pill round them
+local function placePill(p, btn, label, anchor, rel, x, y)
+  local count = btn.fgCount
+  btn:ClearAllPoints()
+  if not count then
+    -- (no count to show: the icon alone, with the label before it)
+    btn:SetPoint("RIGHT", anchor, rel, x - 4, y)
+    if label and label:IsShown() then label:ClearAllPoints(); label:SetPoint("RIGHT", btn, "LEFT", -7, 0) end
+    p:ClearAllPoints(); p:SetPoint("LEFT", (label and label:IsShown()) and label or btn, "LEFT", -4, 0); p:SetPoint("RIGHT", anchor, rel, x, y)
+    return
+  end
+  count:ClearAllPoints(); count:SetPoint("RIGHT", anchor, rel, x - 9, y)
+  local last = count
+  if label and label:IsShown() then label:ClearAllPoints(); label:SetPoint("RIGHT", count, "LEFT", -7, 0); last = label end
+  btn:SetPoint("RIGHT", last, "LEFT", (last == count and (count:GetText() or "") == "") and 0 or -6, 0)
+  p:ClearAllPoints(); p:SetPoint("LEFT", btn, "LEFT", -4, 0); p:SetPoint("RIGHT", anchor, rel, x, y)
+end
+F.placePill = placePill
+
 function F.WindowFrame(win)
   local P = win.parts
   local U = TCF.UI
@@ -646,6 +779,30 @@ function F.WindowFrame(win)
       if i then win.navButtons[i] = b end
     end
   end
+  -- the profile card over the bottom group: the level in a gold square, the class, the title, the XP
+  do
+    local pc = CreateFrame("Frame", nil, nav, TCF.UI.BT)
+    pc:SetPoint("TOPLEFT", 12, by - 56); pc:SetPoint("TOPRIGHT", -12, by - 56); pc:SetHeight(50)
+    pc:ClearAllPoints(); pc:SetPoint("BOTTOMLEFT", sep2, "TOPLEFT", 0, 12); pc:SetPoint("BOTTOMRIGHT", sep2, "TOPRIGHT", 0, 12)
+    if pc.SetBackdrop then
+      pc:SetBackdrop(BD_HAIR); pc:SetBackdropColor(0.055, 0.058, 0.066, 1); pc:SetBackdropBorderColor(C.line[1], C.line[2], C.line[3], 1)
+    end
+    local top = Tex(pc, "ARTWORK", 1, A .. "fade_both", C.gold[1], C.gold[2], C.gold[3], 0.6); top:SetHeight(1)
+    top:SetPoint("TOPLEFT", 1, -1); top:SetPoint("TOPRIGHT", -1, -1)
+    local lv = CreateFrame("Frame", nil, pc, TCF.UI.BT); lv:SetSize(32, 32); lv:SetPoint("LEFT", 8, 2)
+    if lv.SetBackdrop then
+      lv:SetBackdrop(BD_HAIR); lv:SetBackdropColor(0.14, 0.11, 0.06, 1); lv:SetBackdropBorderColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    end
+    local lvg = Tex(lv, "ARTWORK", 0, A .. "glow_up", C.gold[1], C.gold[2], C.gold[3], 0.25); lvg:SetPoint("TOPLEFT", 1, -1); lvg:SetPoint("BOTTOMRIGHT", -1, 1)
+    pc.fgLevel = lv:CreateFontString(nil, "OVERLAY", F.own.level); pc.fgLevel:SetPoint("CENTER", 0, 0)
+    pc.class = pc:CreateFontString(nil, "OVERLAY", F.own.profName); pc.class:SetPoint("TOPLEFT", lv, "TOPRIGHT", 8, -2); pc.class:SetJustifyH("LEFT")
+    pc.title = pc:CreateFontString(nil, "OVERLAY", F.own.tiny); pc.title:SetPoint("TOPLEFT", pc.class, "BOTTOMLEFT", 0, -3); pc.title:SetJustifyH("LEFT")
+    pc.title:SetPoint("RIGHT", pc, "RIGHT", -6, 0); if pc.title.SetWordWrap then pc.title:SetWordWrap(false) end
+    local xbg = Solid(pc, "ARTWORK", 0, { 0, 0, 0 }, 0.7); xbg:SetHeight(3); xbg:SetPoint("BOTTOMLEFT", 1, 1); xbg:SetPoint("BOTTOMRIGHT", -1, 1)
+    pc.xp = Solid(pc, "ARTWORK", 1, C.gold, 1); pc.xp:SetHeight(3); pc.xp:SetPoint("BOTTOMLEFT", 1, 1)
+    pc.xpW = (F.navW - 2 - 24) - 2
+    win.skinProfile = pc
+  end
   -- the text tabs stay (they hold which tab is chosen, and their labels carry the counts): their labels follow here
   for i, t in pairs(win.tabButtons or {}) do
     local nb = win.navButtons[i]
@@ -683,14 +840,13 @@ function F.WindowFrame(win)
   if over.SetFrameLevel then over:SetFrameLevel((pill:GetFrameLevel() or 3) + 1) end
   if P.coins and P.coins.SetParent then P.coins:SetParent(over) end
   if P.bagLabel and P.bagLabel.SetParent then P.bagLabel:SetParent(over) end
-  -- the Treasure Bag: its icon in a hairline square
+  -- the Treasure Bag: a pill like the coins, [bag] Treasure Bag [count]; it lights up while a chest waits
   if P.bagBtn then
     local bb = P.bagBtn
     if bb.SetFrameLevel then bb:SetFrameLevel((pill:GetFrameLevel() or 3) + 1) end
-    local e = Lines(bb, "OVERLAY", C.goldDim, 1, 3, 0)
-    bb:SetHighlightTexture(A .. "hover_sq", "ADD")
-    local hlt = bb:GetHighlightTexture(); if hlt then hlt:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.9) end
+    win.skinBagPill = F.HudPill(win, bb, pill:GetFrameLevel())
   end
+  if P.bagLabel then SetFont(P.bagLabel, "pillLabel") end
   if P.close then
     skinClose(P.close); P.close:SetSize(26, 26)
     P.close:ClearAllPoints(); P.close:SetPoint("TOPRIGHT", -10, -9)
@@ -775,14 +931,89 @@ function F.CharacterPane(win)
     local fl = Tex(stage, "BACKGROUND", 6, A .. "floor", C.goldHi[1], C.goldHi[2], C.goldHi[3], 0.28)
     fl:SetBlendMode("ADD"); fl:SetSize(86, 16); fl:SetPoint("BOTTOM", cm, "BOTTOM", 0, 2)
   end
-  -- the column: a soft gold line over the stats
+  -- the column: a soft gold line over the level, and the stats as a card
   local left = P.left
   if left then
     local ln = Tex(left, "ARTWORK", 0, A .. "fade_both", C.gold[1], C.gold[2], C.gold[3], 0.4); ln:SetHeight(1)
     ln:SetPoint("TOPLEFT", 12, -352); ln:SetPoint("TOPRIGHT", -12, -352)
-    local st = Solid(left, "BACKGROUND", 3, { 0, 0, 0 }, 0.22)
-    st:SetPoint("TOPLEFT", 6, -396); st:SetPoint("BOTTOMRIGHT", -6, 6)
   end
+  F.StatCard(win)
+end
+
+-- the stats under the cat: six tiles (the fight numbers) and a short list (the counts), read from the same text the
+-- classic column shows (the text stays, hidden, and comes back if it ever reads differently)
+local TILE_KEYS = { "Power", "DPS", "Health", "Armor", "Crit", "Item level" }
+local function parseStats(t)
+  t = tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  local out, order = {}, {}
+  for line in (t .. "\n"):gmatch("(.-)\n") do
+    for seg in (line .. "   "):gmatch("(.-)%s%s%s*") do
+      seg = seg:gsub("^%s+", "")
+      local label, val = seg:match("^(.-):?%s+(%d.*)$")
+      if label and label ~= "" then out[label] = val; order[#order + 1] = label end
+    end
+  end
+  return out, order
+end
+function F.StatCard(win)
+  local P = win.parts
+  local left, stats = P.left, P.stats
+  if not (left and stats) then return end
+  local card = CreateFrame("Frame", nil, left)
+  card:SetPoint("TOPLEFT", 10, -400); card:SetPoint("BOTTOMRIGHT", -10, 8)
+  local tiles = {}
+  local TW, TH, GAP = 94, 29, 4
+  for i, key in ipairs(TILE_KEYS) do
+    local col, row = (i - 1) % 3, floor((i - 1) / 3)
+    local t = CreateFrame("Frame", nil, card, TCF.UI.BT)
+    t:SetSize(TW, TH); t:SetPoint("TOPLEFT", col * (TW + GAP), -row * (TH + GAP))
+    if t.SetBackdrop then
+      t:SetBackdrop(BD_HAIR); t:SetBackdropColor(0.035, 0.037, 0.043, 1); t:SetBackdropBorderColor(C.line[1], C.line[2], C.line[3], 1)
+    end
+    local acc = Solid(t, "ARTWORK", 1, i == 1 and C.gold or C.lineHi, i == 1 and 1 or 0.7)
+    acc:SetPoint("TOPLEFT", 1, -1); acc:SetPoint("BOTTOMLEFT", 1, 1); acc:SetWidth(2)
+    t.label = t:CreateFontString(nil, "OVERLAY", F.own.statLabel); t.label:SetPoint("TOPLEFT", 9, -4)
+    t.label:SetText(Spaced(key, true))
+    t.val = t:CreateFontString(nil, "OVERLAY", F.own[i == 1 and "statValGold" or "statVal"]); t.val:SetPoint("BOTTOMLEFT", 8, 3)
+    tiles[key] = t
+  end
+  local list = {}
+  local LY = -2 * (TH + GAP) - 3
+  for i = 1, 5 do
+    local r = CreateFrame("Frame", nil, card)
+    r:SetHeight(15); r:SetPoint("TOPLEFT", 2, LY - (i - 1) * 15); r:SetPoint("TOPRIGHT", -2, LY - (i - 1) * 15)
+    r.label = r:CreateFontString(nil, "OVERLAY", F.own.listLabel); r.label:SetPoint("LEFT", 0, 0)
+    r.val = r:CreateFontString(nil, "OVERLAY", F.own.listVal); r.val:SetPoint("RIGHT", 0, 0); r.val:SetJustifyH("RIGHT")
+    local ln = Tex(r, "ARTWORK", 0, A .. "fade_both", C.line[1], C.line[2], C.line[3], 0.8); ln:SetHeight(1)
+    ln:SetPoint("BOTTOMLEFT", 0, 0); ln:SetPoint("BOTTOMRIGHT", 0, 0)
+    if i == 5 then ln:Hide() end
+    list[i] = r
+  end
+  card.tiles, card.list = tiles, list
+  win.skinStatCard = card
+  local raw = stats.SetText
+  stats.SetText = function(self, txt)
+    raw(self, txt)
+    local v, order = parseStats(txt)
+    local ok = true
+    for _, k in ipairs(TILE_KEYS) do if not v[k] then ok = false end end
+    if not ok then card:Hide(); self:SetAlpha(1); return end
+    card:Show(); self:SetAlpha(0)
+    for _, k in ipairs(TILE_KEYS) do tiles[k].val:SetText(v[k]) end
+    local n = 0
+    for _, k in ipairs(order) do
+      local tile = false
+      for _, tk in ipairs(TILE_KEYS) do if tk == k then tile = true end end
+      if not tile and n < #list then
+        n = n + 1
+        local val = v[k]:gsub("%s*%((best [%d,]+)%)", "   |cff8a8780%1|r")
+        list[n].label:SetText(k); list[n].val:SetText(val); list[n]:Show()
+      end
+    end
+    for i = n + 1, #list do list[i]:Hide() end
+  end
+  local cur = stats.GetText and stats:GetText()
+  if cur and cur ~= "" then stats:SetText(cur) end
 end
 
 -- the page title for the tab shown
@@ -866,9 +1097,26 @@ function F.OnLayout(win, mode)
       ic.SetTexture = function(self, p) return raw(self, A .. "i_layout") end
     end
   end
+  -- the Faire ticket: a pill too
+  local fb = win.faireButton
+  if fb and not fb.fgPill then F.HudPill(win, fb, win.skinCoinPill and win.skinCoinPill:GetFrameLevel()) end
+  local bagPill, coinPill, fairePill = win.skinBagPill, win.skinCoinPill, fb and fb.fgPill
   if compact then
     if achB then achB:Show() end
     if setB then setB:Show() end
+    -- two rows: [title v1.9.3] ... [coins][x], then [column][layout][achievements][settings][Compendium][Tabs] ... [ticket][bag]
+    if P.coins and P.close then P.coins:ClearAllPoints(); P.coins:SetPoint("RIGHT", P.close, "LEFT", -20, -1) end
+    if pane then pane:ClearAllPoints(); pane:SetPoint("TOPLEFT", win, "TOPLEFT", 16, -45) end
+    if lay then lay:ClearAllPoints(); lay:SetPoint("LEFT", pane, "RIGHT", 4, 0) end
+    local prevB = lay
+    for _, b in ipairs({ achB, setB }) do
+      if b then b:ClearAllPoints(); b:SetPoint("LEFT", prevB, "RIGHT", 4, 0); prevB = b end
+    end
+    if P.compBtn then P.compBtn:ClearAllPoints(); P.compBtn:SetWidth(98); P.compBtn:SetPoint("LEFT", prevB, "RIGHT", 8, 0) end
+    local tog = win.compactMenuToggle
+    if tog and P.compBtn then tog:ClearAllPoints(); tog:SetPoint("LEFT", P.compBtn, "RIGHT", 6, 0) end
+    if bagPill and P.bagBtn then placePill(bagPill, P.bagBtn, nil, win, "TOPRIGHT", -14, -57) end
+    if fairePill then placePill(fairePill, fb, nil, bagPill or win, bagPill and "LEFT" or "TOPRIGHT", bagPill and -8 or -14, bagPill and 0 or -57) end
   else
     -- the icons live in the sidebar; the header keeps the column and layout buttons
     if compIcon then compIcon:Hide() end
@@ -877,18 +1125,34 @@ function F.OnLayout(win, mode)
     if pane then pane:ClearAllPoints(); pane:SetPoint("TOPLEFT", win, "TOPLEFT", F.navW + 14, -10) end
     if lay then lay:ClearAllPoints(); lay:SetPoint("LEFT", pane, "RIGHT", 8, 0) end
     if P.coins then P.coins:ClearAllPoints(); P.coins:SetPoint("TOPRIGHT", win, "TOPRIGHT", -58, -14) end
-    if P.bagBtn and P.coins then P.bagBtn:ClearAllPoints(); P.bagBtn:SetPoint("RIGHT", P.coins, "LEFT", -22, 0) end
-    if P.bagLabel and P.bagBtn then P.bagLabel:ClearAllPoints(); P.bagLabel:SetPoint("RIGHT", P.bagBtn, "LEFT", -12, 0) end
+    if bagPill and coinPill then placePill(bagPill, P.bagBtn, P.bagLabel, coinPill, "LEFT", -8, 0) end
+    if fairePill and bagPill then placePill(fairePill, fb, nil, bagPill, "LEFT", -8, 0) end
     -- buttons other parts added to the header (in the narrow window they followed the Settings icon)
     local first = true
     for _, e in ipairs(win.headerExtras or {}) do
-      if e.moved and first then
+      if e.moved and first and e.frame ~= fb then
         first = false
         e.frame:ClearAllPoints(); e.frame:SetPoint("LEFT", lay, "RIGHT", 12, 0)
       end
     end
   end
   if win.skinCoinPill then win.skinCoinPill:SetShown(true) end
+end
+
+-- every refresh of the window: the sidebar's profile card
+function F.OnRefresh(win)
+  local pc = win and win.skinProfile
+  if not pc or not (TCF.CD and TCF.db) then return end
+  local ok, cd = pcall(TCF.CD, TCF)
+  if not ok or not cd then return end
+  pc.fgLevel:SetText(tostring(cd.level or 1))
+  local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[TCF.db.class]
+  if cl then pc.class:SetText(cl.name); pc.class:SetTextColor(cl.color[1], cl.color[2], cl.color[3]) end
+  local t = TCF.GetTitle and TCF:GetTitle()
+  pc.title:SetText(t or ("Level " .. tostring(cd.level or 1)))
+  local need = TCF.XPForLevel and TCF.XPForLevel(cd.level or 1) or 1
+  local k = (TCF.IsMaxLevel and TCF:IsMaxLevel()) and 1 or min(1, max(0, (cd.xp or 0) / max(1, need)))
+  pc.xp:SetWidth(max(1, pc.xpW * k))
 end
 
 ---------------------------------------------------------------- the Quests tab's Quests / Darkmoon Faire switch
@@ -922,26 +1186,28 @@ function F.RoundTab(b, name)
   if b.ring then b.ring:Hide() end
   if b.icon then b.icon:Hide() end
   if b.glow then b.glow:SetTexture(A .. "glow"); b.glow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1) end
-  local bg = Tex(b, "BACKGROUND", 1, A .. "grad_v", C.card[1] * 1.2, C.card[2] * 1.2, C.card[3] * 1.2, 1); bg:SetAllPoints()
-  local e = Lines(b, "BORDER", C.line, 1)
-  local ic = Tex(b, "ARTWORK", 2, A .. (file or "i_diamond")); ic:SetSize(22, 22); ic:SetPoint("CENTER")
-  local bar = Solid(b, "OVERLAY", 4, C.gold, 1); bar:SetPoint("BOTTOMLEFT", 1, 1); bar:SetPoint("BOTTOMRIGHT", -1, 1); bar:SetHeight(2)
-  local br = Brackets(b, 8, C.gold, 1, 0)
-  b.fg = { bg = bg, e = e, ic = ic, bar = bar, br = br }
-  if b.label then SetFont(b.label, "tile") end
+  -- a card round the button and its label: the icon over the name, lit from below when chosen
+  local card = CreateFrame("Frame", nil, b)
+  card:SetPoint("TOPLEFT", b, "TOPLEFT", -27, 1); card:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 27, -15)
+  if card.SetFrameLevel and b.GetFrameLevel then card:SetFrameLevel(max(0, (b:GetFrameLevel() or 1) - 1)) end
+  local bg = Tex(card, "BACKGROUND", 1, A .. "grad_v", C.card[1], C.card[2], C.card[3], 1); bg:SetAllPoints()
+  local lit = Tex(card, "BACKGROUND", 2, A .. "glow_up", C.gold[1], C.gold[2], C.gold[3], 0.22); lit:SetAllPoints(); lit:SetBlendMode("ADD")
+  local e = Lines(card, "BORDER", C.line, 1)
+  local ic = Tex(b, "ARTWORK", 2, A .. (file or "i_diamond")); ic:SetSize(22, 22); ic:SetPoint("CENTER", 0, 2)
+  local bar = Solid(card, "OVERLAY", 4, C.gold, 1); bar:SetPoint("TOPLEFT", 1, -1); bar:SetPoint("TOPRIGHT", -1, -1); bar:SetHeight(2)
+  b.fg = { bg = bg, e = e, ic = ic, bar = bar, lit = lit }
+  if b.label then SetFont(b.label, "tile"); b.label:ClearAllPoints(); b.label:SetPoint("TOP", b, "BOTTOM", 0, -1) end
   function b:ShowGlow()
     local on, hv = self.selected, self.hover
     local c = on and C.goldHi or hv and C.text or C.muted
     self.fg.ic:SetVertexColor(c[1], c[2], c[3], 1)
     self.fg.bar:SetShown(on and true or false)
-    for _, x in ipairs(self.fg.br) do x:SetShown(on and true or false) end
+    self.fg.lit:SetShown(on and true or false)
     local lc = on and C.goldDim or hv and C.lineHi or C.line
     self.fg.e:Color(lc[1], lc[2], lc[3], 1)
-    if self.glow then
-      if on then self.glow:SetAlpha(0.35); self.glow:Show() elseif hv then self.glow:SetAlpha(0.15); self.glow:Show() else self.glow:Hide() end
-    end
+    if self.glow then self.glow:Hide() end
     if self.label then
-      local tc = on and C.goldHi or C.muted
+      local tc = on and C.white or hv and C.text or C.muted
       self.label:SetTextColor(tc[1], tc[2], tc[3])
     end
   end
@@ -981,6 +1247,57 @@ function F.Scene(scene)
   over:SetAllPoints(scene)
   if over.SetFrameLevel and scene.GetFrameLevel then over:SetFrameLevel((scene:GetFrameLevel() or 1) + 30) end
   Brackets(over, 16, C.goldHi, 1, 3)
+  -- the fight's HUD in the top right corner: the stage, a divider, and whether the cat is fighting on its own
+  local hud = CreateFrame("Frame", nil, over, TCF.UI.BT)
+  hud:SetSize(200, 22); hud:SetPoint("TOPRIGHT", over, "TOPRIGHT", -24, -8)
+  if hud.SetBackdrop then
+    hud:SetBackdrop(BD_HAIR); hud:SetBackdropColor(0.02, 0.022, 0.026, 0.85); hud:SetBackdropBorderColor(C.goldDim[1], C.goldDim[2], C.goldDim[3], 1)
+  end
+  local hl = Tex(hud, "ARTWORK", 1, A .. "fade_both", C.goldHi[1], C.goldHi[2], C.goldHi[3], 0.9); hl:SetHeight(1)
+  hl:SetPoint("TOPLEFT", 1, -1); hl:SetPoint("TOPRIGHT", -1, -1)
+  hud.fgStage = hud:CreateFontString(nil, "OVERLAY", F.own.hud); hud.fgStage:SetPoint("LEFT", 10, 0)
+  local div = Solid(hud, "ARTWORK", 2, C.line, 1); div:SetSize(1, 12); div:SetPoint("LEFT", hud.fgStage, "RIGHT", 9, 0)
+  hud.fgDot = Solid(hud, "OVERLAY", 2, C.good, 1); hud.fgDot:SetSize(5, 5); hud.fgDot:SetPoint("LEFT", div, "RIGHT", 9, 0)
+  hud.fgText = hud:CreateFontString(nil, "OVERLAY", F.own.hudSub); hud.fgText:SetPoint("LEFT", hud.fgDot, "RIGHT", 5, 0)
+  local t = 0
+  local function upd(_, e)
+    t = t + (e or 0)
+    if t < 0.25 and hud.done then return end
+    t = 0; hud.done = true
+    local ok, cd = pcall(TCF.CD, TCF)
+    local adv = ok and cd and cd.adv
+    if not adv or not adv.tier then hud:Hide(); return end
+    local n = TCF.AdvStages and TCF:AdvStages(adv.tier) or 0
+    local boss = (adv.stage or 0) % 2 == 0
+    hud.fgStage:SetText(Spaced(boss and "Boss" or "Stage", true) .. "  " .. tostring(adv.stage or 1) .. " / " .. tostring(n))
+    if boss then hud.fgStage:SetTextColor(1, 0.62, 0.30) else hud.fgStage:SetTextColor(1, 1, 1) end
+    local fighting = adv.active and true or false
+    hud.fgText:SetText(Spaced(fighting and "Auto-fighting" or "Resting", true))
+    local w = (tonumber(hud.fgStage:GetStringWidth() or nil) or 80) + (tonumber(hud.fgText:GetStringWidth() or nil) or 70) + 52
+    hud:SetWidth(max(150, w))
+    local c = fighting and C.good or C.dim
+    hud.fgDot:SetColorTexture(c[1], c[2], c[3], 1)
+    hud:Show()
+    -- the log under the fight: a dark inset, once the page has made it
+    local page = scene:GetParent()
+    local lt = page and rawget(page, "advLogText")
+    if lt and not page.fgLogBox then
+      -- (textures on the page itself, under its text)
+      local bg = Solid(page, "BACKGROUND", 6, { 0.028, 0.030, 0.035 }, 0.9)
+      bg:SetPoint("TOPLEFT", lt, "TOPLEFT", -8, 7); bg:SetPoint("RIGHT", scene, "RIGHT", 0, 0)
+      bg:SetHeight((rawget(page, "advLogH") or 80) + 12)
+      local function edge(p1, p2, w, h, c)
+        local x = Solid(page, "BORDER", 6, c or C.line, 1); x:SetPoint(p1, bg, p1); x:SetPoint(p2, bg, p2)
+        if w then x:SetWidth(w) else x:SetHeight(h) end
+        return x
+      end
+      edge("TOPLEFT", "TOPRIGHT", nil, 1); edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1); edge("TOPRIGHT", "BOTTOMRIGHT", 1)
+      edge("TOPLEFT", "BOTTOMLEFT", 2, nil, C.goldDim)
+      page.fgLogBox = bg
+    end
+  end
+  over:SetScript("OnUpdate", upd)
+  scene.fgHud = hud
 end
 function F.EnemySlot(f)
   local fl = Tex(f, "BACKGROUND", 6, A .. "floor", C.goldHi[1], C.goldHi[2], C.goldHi[3], 0.30)
@@ -990,21 +1307,41 @@ function F.EnemySlot(f)
 end
 -- a framed skill bar: each ability in a hairline square
 function F.AbilitySlot(b)
-  local bg = Solid(b, "BACKGROUND", 0, { 0, 0, 0 }, 0.8); bg:SetPoint("TOPLEFT", -2, 2); bg:SetPoint("BOTTOMRIGHT", 2, -2)
-  local e = Lines(b, "OVERLAY", C.goldDim, 1, 6, -2)
+  local bg = Solid(b, "BACKGROUND", 0, { 0, 0, 0 }, 0.8); bg:SetPoint("TOPLEFT", -1, 1); bg:SetPoint("BOTTOMRIGHT", 1, -1)
+  local e = Lines(b, "OVERLAY", C.line, 1, 6, -1)
+  local sh = Tex(b, "OVERLAY", 5, A .. "fade_up", 0, 0, 0, 0.45); sh:SetPoint("BOTTOMLEFT", 1, 1); sh:SetPoint("BOTTOMRIGHT", -1, 1); sh:SetHeight(9)
   if b.icon then b.icon:ClearAllPoints(); b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", -1, 1) end
 end
 function F.AbilityBar(abar)
-  local bg = Tex(abar, "BACKGROUND", 0, A .. "fade_both", 0, 0, 0, 0.7)
-  bg:SetAllPoints()
-  local ln = Tex(abar, "BACKGROUND", 1, A .. "fade_both", C.gold[1], C.gold[2], C.gold[3], 0.4); ln:SetHeight(1)
-  ln:SetPoint("BOTTOMLEFT", 0, 0); ln:SetPoint("BOTTOMRIGHT", 0, 0)
+  -- a framed plate round the abilities in use (sized to them), with gold end caps
+  local plate = CreateFrame("Frame", nil, abar, TCF.UI.BT)
+  if plate.SetFrameLevel and abar.GetFrameLevel then plate:SetFrameLevel(max(0, (abar:GetFrameLevel() or 1))) end
+  if plate.SetBackdrop then
+    plate:SetBackdrop(BD_HAIR); plate:SetBackdropColor(0.03, 0.032, 0.037, 0.96); plate:SetBackdropBorderColor(C.goldDim[1], C.goldDim[2], C.goldDim[3], 1)
+  end
+  local top = Tex(plate, "ARTWORK", 1, A .. "fade_both", C.goldHi[1], C.goldHi[2], C.goldHi[3], 0.7); top:SetHeight(1)
+  top:SetPoint("TOPLEFT", 1, -1); top:SetPoint("TOPRIGHT", -1, -1)
+  local capL = Solid(plate, "ARTWORK", 2, C.gold, 1); capL:SetPoint("TOPLEFT", 1, -1); capL:SetPoint("BOTTOMLEFT", 1, 1); capL:SetWidth(3)
+  local capR = Solid(plate, "ARTWORK", 2, C.gold, 1); capR:SetPoint("TOPRIGHT", -1, -1); capR:SetPoint("BOTTOMRIGHT", -1, 1); capR:SetWidth(3)
+  plate:Hide()
+  local function fit()
+    local list = TCF.UI.advAbilityButtons or {}
+    local first, last
+    for _, b in ipairs(list) do if b:IsShown() then first = first or b; last = b end end
+    if not first then plate:Hide(); return end
+    plate:ClearAllPoints(); plate:SetPoint("TOPLEFT", first, "TOPLEFT", -9, 4); plate:SetPoint("BOTTOMRIGHT", last, "BOTTOMRIGHT", 9, -4)
+    plate:Show()
+  end
+  local t = 1
+  local d = CreateFrame("Frame", nil, abar)
+  d:SetScript("OnUpdate", function(_, e) t = t + (e or 0); if t >= 0.3 then t = 0; fit() end end)
+  abar.fgFit = fit
 end
 -- the damage numbers: spaced-out Inter, big gold crits with an outline, a little higher than the health bars
 F.float = { dy = 44, catDy = 30 }
 function F.FloatText(fs, big, r, g, b)
   local raw = fs.__rawSetFontObject or fs.SetFontObject
-  raw(fs, big and F.own.crit or F.own.hit)
+  raw(fs, big and F.own.crit2 or F.own.hit2)
   if big then fs:SetTextColor(1, 0.84, 0.36) else fs:SetTextColor(r, g, b) end
 end
 -- a profession spot's picture: the creature on a small lit stage

@@ -82,6 +82,7 @@ local lastWalk = -1
 function TCF:SkinApplySoon(root)
   local s = TCF.skinActive
   if not s or s == CLASSIC then return end
+  if s.OnRefresh then s.OnRefresh(root) end
   local now = GetTime and GetTime() or 0
   if now - lastWalk < 0.25 then return end
   lastWalk = now

@@ -1939,7 +1939,8 @@ function TCF:CreateWindow()
   -- window size, character pane and compact layout (UI_Window.lua)
   win.parts = { W = W, H = H, title = title, ver = ver, close = close, coins = coins, bagBtn = bagBtn, bagLabel = bagLabel,
                 compBtn = compBtn, left = left, right = right, pages = pages, iconTabs = ICON_TABS,
-                stage = stage, previewClear = clearPv }   -- (1.9.2) where the cat is (win:CatSpot, UI_Window.lua)
+                stage = stage, previewClear = clearPv,   -- (1.9.2) where the cat is (win:CatSpot, UI_Window.lua)
+                stats = statLines, lvl = lvl, xp = xp, xpText = xpText, className = className }   -- (look test: a skin's stat card)
   if SKIN.WindowFrame then SKIN.WindowFrame(win) end
   if TCF.UI.SetupWindowLayout then TCF.UI.SetupWindowLayout(win) end
   win:SetScript("OnShow", function(s)
