@@ -154,6 +154,7 @@ function TCF.UI.ChessView(parent)
   bf:SetSize(BOARD, BOARD); at(bf, root, 0, 0)
   V.bf = bf
   local boardTex = tex(bf, "board", BOARD, BOARD, "BACKGROUND"); boardTex:SetAllPoints()
+  if TCF:Skin().ChessBoard then TCF:Skin():ChessBoard(boardTex) end   -- (the window's look, Skin.lua)
   V.lastA = bf:CreateTexture(nil, "BORDER"); V.lastA:SetColorTexture(1, 0.86, 0.25, 0.42); V.lastA:SetSize(SQ, SQ)
   V.lastB = bf:CreateTexture(nil, "BORDER"); V.lastB:SetColorTexture(1, 0.86, 0.25, 0.42); V.lastB:SetSize(SQ, SQ)
   V.selTex = bf:CreateTexture(nil, "BORDER", nil, 1); V.selTex:SetColorTexture(0.45, 0.85, 0.35, 0.55); V.selTex:SetSize(SQ, SQ)

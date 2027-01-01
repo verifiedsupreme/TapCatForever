@@ -749,9 +749,98 @@ def sign(w=512, h=128):
     return out
 
 
+# ---------------------------------------------------------------- the polish pass (own random stream, so the
+# pictures above come out the same as before)
+RNG2 = np.random.default_rng(2027)
+
+
+def hall(n=512):
+    """The window's back wall: big dark slabs, quiet joints, soft mottling; tileable. Much calmer than stone()."""
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    rows, bw = 3, n / 2
+    rh = n / rows
+    row = (yy // rh).astype(int)
+    off = (row % 2) * bw / 2 + (row == 2) * bw / 4
+    bx = ((xx + off) % bw)
+    by = yy % rh
+    bid = (row * 5 + ((xx + off) // bw).astype(int) * 3) % 7
+    de = np.minimum(np.minimum(bx, bw - bx), np.minimum(by, rh - by))
+    mott = noise(n, n, beta=2.0, lo=1, rng=RNG2)
+    grain = noise(n, n, beta=1.1, lo=16, rng=RNG2)
+    hf = smooth(0, 5, de) * 0.6 + mott * 0.25 + grain * 0.08
+    lit = shade_from_height(hf, 4)
+    tone = 0.94 + (bid / 6.0 - 0.5) * 0.08
+    base = lerp(col(17, 16, 16), col(33, 30, 28), mott * 0.75 + grain * 0.25)
+    c = base * tone[..., None] * (1 + np.clip(lit, -0.35, 0.35)[..., None])
+    groove = 1 - smooth(0.4, 2.6, de)
+    c *= (1 - 0.45 * groove)[..., None]
+    c *= col(255, 246, 238)
+    return rgba(c)
+
+
+def chess_board(n=512):
+    """The chess board in this look: bone and oak squares (bone in the a8 corner, as the game's board), an iron
+    rim 12/456 of the picture wide with a thin gold line inside it."""
+    rim = n * 12 / 456
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    sq = (n - 2 * rim) / 8
+    fx, fy = (xx - rim) / sq, (yy - rim) / sq
+    inside = (fx >= 0) & (fx < 8) & (fy >= 0) & (fy < 8)
+    light = ((np.floor(fx) + np.floor(fy)) % 2 == 0)
+    marble = noise(n, n, beta=1.6, lo=3, rng=RNG2)
+    grain = noise(n, n, beta=1.3, lo=2, ax=0.12, ay=1.0, rng=RNG2)
+    bone = lerp(col(196, 180, 150), col(222, 208, 180), marble)
+    oak = lerp(col(98, 68, 46), col(134, 96, 64), grain)
+    c = np.where(light[..., None], bone, oak)
+    # a soft inner bevel on each square
+    ex = np.minimum(fx - np.floor(fx), np.ceil(fx) - fx) * sq
+    ey = np.minimum(fy - np.floor(fy), np.ceil(fy) - fy) * sq
+    e = np.minimum(ex, ey)
+    c = c * (0.9 + 0.1 * smooth(0, 3, e))[..., None]
+    # the rim: hammered iron, lit from the top left
+    d = np.minimum(np.minimum(xx, n - 1 - xx), np.minimum(yy, n - 1 - yy))
+    hs = shade_from_height(hammer(n, n, cell=9, rng=RNG2), 1.6)
+    t = d / rim
+    lum = 0.55 + 0.35 * (1 - t) * (xx + yy < n) + 0.1 * np.clip(hs, -1, 1)
+    iron = col(84, 80, 76) * lum[..., None]
+    outer = np.clip(1.2 - d, 0, 1)
+    iron = iron * (1 - outer)[..., None] + col(10, 9, 8) * outer[..., None]
+    c = np.where(inside[..., None], c, iron)
+    gold = np.clip(1.3 - np.abs(d - (rim - 1.5)), 0, 1) * (d < rim)
+    c = c * (1 - gold)[..., None] + col(214, 170, 84) * gold[..., None]
+    out = rgba(c)
+    for (px, py) in ((rim / 2, rim / 2), (n - rim / 2, rim / 2), (rim / 2, n - rim / 2), (n - rim / 2, n - rim / 2)):
+        rivet(out, px, py, rim * 0.33, base=col(120, 112, 100))
+    return out
+
+
+def tile(w=128, h=64):
+    """A stat tile: a dark inset with a lit bronze hairline on top and a shade at the foot (stretched)."""
+    yy, xx = np.mgrid[0:h, 0:w].astype(float)
+    v = yy / h
+    c = lerp(col(24, 21, 19), col(12, 11, 10), v)
+    d = np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy))
+    edge = np.clip(1.5 - d, 0, 1)
+    c = c * (1 - edge)[..., None] + col(96, 78, 52) * edge[..., None]
+    top = np.clip(1.5 - np.abs(yy - 1), 0, 1) * smooth(0, 30, xx) * smooth(0, 30, w - xx)
+    c = c * (1 - top)[..., None] + col(214, 170, 84) * top[..., None]
+    return rgba(c)
+
+
+def tray(w=512, h=64):
+    """The ability bar's tray: a dark iron trough with bevelled lips and faded ends (stretched)."""
+    yy, xx = np.mgrid[0:h, 0:w].astype(float)
+    v = yy / h
+    lum = 0.32 + 0.25 * np.exp(-((v - 0.12) / 0.08) ** 2) - 0.12 * v + 0.2 * np.exp(-((v - 0.9) / 0.06) ** 2)
+    hs = shade_from_height(hammer(w, h, cell=8, rng=RNG2), 1.2)
+    c = col(70, 66, 62) * (lum * (1 + 0.15 * np.clip(hs, -1, 1)))[..., None]
+    a = smooth(0, 60, xx) * smooth(0, 60, w - xx)
+    return rgba(c, a * 0.95)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    put("stone", stone())
+    stone()   # (no longer shipped: hall() is the wall; still drawn so the random stream below stays the same)
     put("wood", wood())
     put("pillar", pillar())
     put("edge_iron", edge_file(64, True))
@@ -765,10 +854,11 @@ def main():
     put("check_box", check_box()); put("check_mark", check_mark())
     put("pennant", pennant()); put("pennant_trim", pennant_trim())
     put("standard", standard()); put("standard_trim", standard_trim())
-    put("rod", rod()); put("pole", pole()); put("ring", ring()); put("medal", medal())
+    put("rod", rod()); put("pole", pole()); put("medal", medal())
     put("radial", radial()); put("floor", floor_glow()); put("vignette", vignette()); put("fade", fade())
     put("bar", bar_fill()); put("rule", rule()); put("line", line_r()); put("crest", crest()); put("sign", sign())
     put("white", rgba(np.ones((8, 8, 3))))
+    put("hall", hall()); put("chess_board", chess_board()); put("tile", tile()); put("tray", tray())
     for name, im in ART.items():
         w, h = im.size
         assert w & (w - 1) == 0 and h & (h - 1) == 0 and max(w, h) <= 1024, name

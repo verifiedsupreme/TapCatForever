@@ -1,5 +1,8 @@
-Cinzel-Bold.ttf, Cinzel-Black.ttf (static 700 and 900 instances of the Cinzel variable font):
+TCFBanner-Bold.ttf, TCFBanner-Black.ttf ("TCF Banner", a Modified Version made by tools/make_skin_banner_fonts.py:
+the letters of Cinzel Bold and Black, static 700 and 900 instances of the Cinzel variable font, with the figures
+0 to 9 of Inter SemiBold and ExtraBold drawn in at Cinzel's cap height):
 Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
 Lato-Regular.ttf, Lato-Bold.ttf:
 Copyright (c) 2011-2015 by tyPoland Lukasz Dziedzic (http://www.typoland.com/) with Reserved Font Name "Lato"

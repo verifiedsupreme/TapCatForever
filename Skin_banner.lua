@@ -2,8 +2,9 @@
 -- hammered metal buttons that press in, torch-warm light under the mouse, cloth war banners as the side
 -- navigation, engraved titles. Crimson (Horde) and deep blue (Alliance) are the two banner colours: the
 -- cat's faction leads unless db.ui.bannerColor picks one. Only the look changes; every page, button and
--- click stays the same. Art: Art\skin\banner (tools/make_skin_banner_art.py). Fonts: Fonts\ (Cinzel and
--- Lato, SIL Open Font License, Fonts\OFL.txt).
+-- click stays the same. Art: Art\skin\banner (tools/make_skin_banner_art.py). Fonts: Fonts\ (TCF Banner:
+-- Cinzel's letters with Inter's figures, tools/make_skin_banner_fonts.py; Lato; SIL Open Font License,
+-- Fonts\OFL.txt).
 local ADDON, TCF = ...
 local floor, min, max = math.floor, math.min, math.max
 
@@ -40,7 +41,7 @@ function S:Second() return LEADS[self:LeadKey() == "horde" and "alliance" or "ho
 
 ---------------------------------------------------------------- fonts
 local FONT_FILES = {
-  cinzel = F .. "Cinzel-Bold.ttf", black = F .. "Cinzel-Black.ttf",
+  cinzel = F .. "TCFBanner-Bold.ttf", black = F .. "TCFBanner-Black.ttf",
   lato = F .. "Lato-Regular.ttf", latob = F .. "Lato-Bold.ttf",
 }
 local made = {}
@@ -72,11 +73,11 @@ local function buildFonts()
   f.GameFontNormalMed1 = Font("NormalMed", "latob", 14, GOLD)
   f.GameFontNormalMed3 = Font("NormalMed3", "latob", 15, GOLD)
   f.GameFontHighlightMedium = Font("HighlightMed", "lato", 15, PARCH)
-  f.GameFontNormalLarge = Font("NormalLarge", "cinzel", 16, GOLD)
-  f.GameFontHighlightLarge = Font("HighlightLarge", "cinzel", 16, PARCH)
-  f.GameFontDisableLarge = Font("DisableLarge", "cinzel", 16, DIM)
-  f.GameFontNormalHuge = Font("NormalHuge", "black", 21, GOLD)
-  f.GameFontHighlightHuge = Font("HighlightHuge", "black", 21, PARCH)
+  f.GameFontNormalLarge = Font("NormalLarge", "cinzel", 15, GOLD)
+  f.GameFontHighlightLarge = Font("HighlightLarge", "cinzel", 15, PARCH)
+  f.GameFontDisableLarge = Font("DisableLarge", "cinzel", 15, DIM)
+  f.GameFontNormalHuge = Font("NormalHuge", "black", 19, GOLD)
+  f.GameFontHighlightHuge = Font("HighlightHuge", "black", 19, PARCH)
   f.NumberFontNormal = Font("Number", "latob", 14, { 1, 1, 1 }, "OUTLINE", false)
   f.NumberFontNormalSmall = Font("NumberSmall", "latob", 12, { 1, 1, 1 }, "OUTLINE", false)
   f.NumberFontNormalLarge = Font("NumberLarge", "latob", 16, { 1, 1, 1 }, "OUTLINE", false)
@@ -84,12 +85,11 @@ local function buildFonts()
   return f
 end
 
--- button fonts: Cinzel in a few sizes, for the normal, lit, hovered and greyed text
-local BTN_C = { n = { 0.93, 0.84, 0.64 }, s = { 1.0, 0.95, 0.80 }, h = { 1.0, 0.88, 0.58 }, d = { 0.50, 0.46, 0.41 } }
-local function BtnFont(size, state, digits)
+-- button fonts: TCF Banner (Cinzel's letters, Inter's figures, so words and prices share one face) in a
+-- few sizes, for the normal, lit, hovered and greyed text
+local BTN_C = { n = { 0.98, 0.90, 0.72 }, s = { 1.0, 0.96, 0.84 }, h = { 1.0, 0.93, 0.66 }, d = { 0.50, 0.46, 0.41 } }
+local function BtnFont(size, state)
   size = max(8, min(18, floor(size + 0.5)))
-  -- text with numbers in it uses Lato Bold: Cinzel's 1 reads as a capital I
-  if digits then return Font("BtnN" .. size .. state, "latob", size + 1, BTN_C[state]) end
   return Font("Btn" .. size .. state, "cinzel", size, BTN_C[state])
 end
 local function btnSizeFor(h)
@@ -114,14 +114,20 @@ function S:Init()
     page = Font("Page", "black", 26, { 0.98, 0.82, 0.48 }),
     pageSub = Font("PageSub", "lato", 12, { 0.72, 0.67, 0.58 }),
     section = Font("Section", "cinzel", 11, { 0.74, 0.62, 0.42 }),
-    nav = Font("Nav", "cinzel", 13, { 0.86, 0.79, 0.66 }),
+    nav = Font("Nav", "cinzel", 13, { 0.90, 0.84, 0.72 }),
     navHi = Font("NavHi", "cinzel", 13, { 1.0, 0.90, 0.66 }),
     navCount = Font("NavCount", "latob", 12, { 0.86, 0.79, 0.66 }),
     navSel = Font("NavSel", "cinzel", 13, { 1.0, 0.95, 0.82 }),
     coins = Font("Coins", "black", 18, { 1.0, 0.93, 0.76 }),
+    coinsSmall = Font("CoinsSmall", "black", 15, { 1.0, 0.93, 0.76 }),
+    statVal = Font("StatVal", "cinzel", 14, { 0.98, 0.95, 0.88 }),
+    statLbl = Font("StatLbl", "lato", 9, { 0.66, 0.60, 0.50 }),
+    ledLbl = Font("LedLbl", "lato", 11, { 0.66, 0.61, 0.53 }),
+    ledVal = Font("LedVal", "latob", 11, { 0.95, 0.91, 0.83 }),
+    bag = Font("Bag", "cinzel", 11, { 0.90, 0.78, 0.55 }),
     sign = Font("Sign", "black", 19, { 1.0, 0.84, 0.46 }),
-    dmg = Font("Dmg", "black", 22, { 1, 1, 1 }, "OUTLINE", false),
-    dmgBig = Font("DmgBig", "black", 34, { 1, 0.82, 0.1 }, "THICKOUTLINE", false),
+    dmg = Font("Dmg", "black", 26, { 1, 1, 1 }, "OUTLINE", false),
+    dmgBig = Font("DmgBig", "black", 40, { 1, 0.82, 0.1 }, "THICKOUTLINE", false),
   }
   -- the shared backdrops: pages that call SetBackdrop(TCF.UI.BACKDROP_PANEL) get the card look
   self.backdrops = {
@@ -129,7 +135,7 @@ function S:Init()
              insets = { left = 3, right = 3, top = 3, bottom = 3 } },
     heavy = { bgFile = A .. "wood", edgeFile = A .. "edge_iron", tile = true, tileSize = 128, edgeSize = 18,
               insets = { left = 6, right = 6, top = 6, bottom = 6 } },
-    window = { bgFile = A .. "stone", edgeFile = A .. "edge_iron", tile = true, tileSize = 160, edgeSize = 22,
+    window = { bgFile = A .. "hall", edgeFile = A .. "edge_iron", tile = true, tileSize = 384, edgeSize = 22,
                insets = { left = 7, right = 7, top = 7, bottom = 7 } },
     plain = { bgFile = A .. "white", tile = true, tileSize = 8, insets = { left = 0, right = 0, top = 0, bottom = 0 } },
   }
@@ -200,12 +206,12 @@ local function ButtonLook(b)
   end
   b.skinLayout = layout
   local function fonts()
-    local sz, dg = st.size, st.digits
-    local n = st.sel and BtnFont(sz, "s", dg) or BtnFont(sz, "n", dg)
+    local sz = st.size
+    local n = st.sel and BtnFont(sz, "s") or BtnFont(sz, "n")
     b.skinSet = true
     b:SetNormalFontObject(n)
-    if b.SetHighlightFontObject then b:SetHighlightFontObject(st.sel and n or BtnFont(sz, "h", dg)) end
-    if b.SetDisabledFontObject then b:SetDisabledFontObject(BtnFont(sz, "d", dg)) end
+    if b.SetHighlightFontObject then b:SetHighlightFontObject(st.sel and n or BtnFont(sz, "h")) end
+    if b.SetDisabledFontObject then b:SetDisabledFontObject(BtnFont(sz, "d")) end
     b.skinSet = nil
   end
   local function paint()
@@ -213,6 +219,9 @@ local function ButtonLook(b)
     if not enabled then base:File("btn_d")
     elseif st.down then base:File("btn_p")
     else base:File("btn_n") end
+    -- the plate a shade darker than the raw iron, so the text stands out (lighter under the mouse)
+    local k = (not enabled) and 0.9 or st.hover and 0.92 or 0.74
+    base:Color(k, k * 0.97, k * 0.94)
     if st.sel and not b.skinSel then
       b.skinSel = Slices(b, "BACKGROUND", 2, "btn_enamel")
       b.skinRim = Slices(b, "BORDER", 1, "btn_rim")
@@ -267,8 +276,6 @@ local function ButtonLook(b)
     end
   end
   b.SetText = function(self, t)
-    local dg = t ~= nil and tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|T.-|t", ""):find("%d") and true or false
-    if dg ~= st.digits then st.digits = dg; fonts() end
     setText(self, t)
     self:SkinFit()
   end
@@ -350,7 +357,7 @@ function S:Panel(f, w, h, alpha)
   local heavy = w >= 300 and h >= 240
   if heavy then
     f:SetBackdrop(self.backdrops.heavy)
-    f:SetBackdropColor(0.78, 0.74, 0.70, alpha or 0.95)
+    f:SetBackdropColor(0.60, 0.57, 0.54, alpha or 0.95)
     f:SetBackdropBorderColor(IRONC[1], IRONC[2], IRONC[3], 1)
     f.skinHeavy = true
     -- a soft darkening inside the iron, so text over the wood reads
@@ -480,6 +487,12 @@ function S:EnemySlot(f)
   local fl = Tex(f, "BACKGROUND", 0, "floor", "ADD")
   fl:SetPoint("BOTTOM", 0, -2); fl:SetSize(130, 28)
   fl:SetVertexColor(1, 0.42, 0.16, 0.75)
+  if f.name then
+    f.name:SetWidth(100)
+    if f.name.SetWordWrap then f.name:SetWordWrap(true) end
+    if f.name.SetMaxLines then f.name:SetMaxLines(2) end
+    f.name:SetSpacing(1)
+  end
   if f.name and f.top then
     local plate = Tex(f.top, "BACKGROUND", 0, "radial")
     plate:SetPoint("TOPLEFT", f.name, "TOPLEFT", -26, 8); plate:SetPoint("BOTTOMRIGHT", f.bar or f.name, "BOTTOMRIGHT", 26, -8)
@@ -614,6 +627,178 @@ function S:Apply(root, depth)
   end
 end
 
+
+---------------------------------------------------------------- the stats as tiles and a ledger
+-- The character column's stat lines (one text the window fills on every refresh) are shown as six tiles
+-- (a big number over a small label: Power, DPS, Health, Armor, Crit, Item level) and a two-column ledger for
+-- the rest. The same words and numbers; if the text ever comes in a shape this does not know, the plain
+-- lines show as before.
+local function plainText(t)
+  return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+local function splitStats(t)
+  local tiles, ledger = {}, {}
+  local n = 0
+  for line in (plainText(t) .. "\n"):gmatch("(.-)\n") do
+    n = n + 1
+    for seg in (line .. "   "):gmatch("(.-)%s%s%s+") do
+      seg = seg:match("^%s*(.-)%s*$")
+      if seg ~= "" then
+        local l, v = seg:match("^(.-):%s*(.+)$")
+        if l then ledger[#ledger + 1] = { l, v }
+        else
+          l, v = seg:match("^(.-)%s+([%-%d][%d,%.%%]*)$")
+          if not l then return nil end
+          tiles[#tiles + 1] = { l, v }
+        end
+      end
+    end
+  end
+  if #tiles ~= 6 or #ledger < 1 or #ledger > 6 then return nil end
+  return tiles, ledger
+end
+
+function S:StatGrid(win)
+  local P = win.parts or {}
+  local src, left = P.statLines, P.left
+  if not (src and left) then return end
+  local g = CreateFrame("Frame", nil, left)
+  g:SetPoint("TOPLEFT", left, "TOPLEFT", 10, -399); g:SetSize(296, 148)
+  Lvl(g, left, 2)
+  local TW, TH, GAP = 96, 28, 4
+  local tiles, rows = {}, {}
+  for i = 1, 6 do
+    local t = CreateFrame("Frame", nil, g)
+    t:SetSize(TW, TH)
+    t:SetPoint("TOPLEFT", g, "TOPLEFT", ((i - 1) % 3) * (TW + GAP), -floor((i - 1) / 3) * (TH + GAP))
+    local bg = Tex(t, "BACKGROUND", 1, "tile"); bg:SetAllPoints()
+    t.val = t:CreateFontString(nil, "OVERLAY"); t.val:SetFontObject(self.F.statVal); t.val:SetPoint("TOP", 0, -3)
+    t.lbl = t:CreateFontString(nil, "OVERLAY"); t.lbl:SetFontObject(self.F.statLbl); t.lbl:SetPoint("BOTTOM", 0, 3)
+    tiles[i] = t
+  end
+  for i = 1, 6 do
+    local r = CreateFrame("Frame", nil, g)
+    r:SetSize(296, 15)
+    r:SetPoint("TOPLEFT", g, "TOPLEFT", 0, -(2 * TH + GAP + 7) - (i - 1) * 15)
+    r.lbl = r:CreateFontString(nil, "OVERLAY"); r.lbl:SetFontObject(self.F.ledLbl); r.lbl:SetPoint("LEFT", 4, 0)
+    r.val = r:CreateFontString(nil, "OVERLAY"); r.val:SetFontObject(self.F.ledVal); r.val:SetPoint("RIGHT", -4, 0)
+    local ln = Tex(r, "BACKGROUND", 1, "white"); ln:SetHeight(1)
+    ln:SetPoint("BOTTOMLEFT", 2, 0); ln:SetPoint("BOTTOMRIGHT", -2, 0); ln:SetVertexColor(BRONZE[1], BRONZE[2], BRONZE[3], 0.16)
+    rows[i] = r
+  end
+  local function fill(t)
+    local tl, ld = splitStats(t)
+    if not tl then g:Hide(); src:SetAlpha(1); return end
+    g:Show(); src:SetAlpha(0)
+    for i, tile in ipairs(tiles) do
+      tile.val:SetText(tl[i][2]); tile.lbl:SetText(tl[i][1])
+      -- Power leads, in gold (as the plain lines have it)
+      if i == 1 then tile.val:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) else tile.val:SetTextColor(0.98, 0.95, 0.88) end
+    end
+    for i, r in ipairs(rows) do
+      local e = ld[i]
+      r:SetShown(e and true or false)
+      if e then r.lbl:SetText(e[1]); r.val:SetText(e[2]) end
+    end
+  end
+  local set = src.SetText
+  src.SetText = function(self, t) set(self, t); fill(t) end
+  src.skinFontDone = true
+  if src.GetText and src:GetText() then fill(src:GetText()) end
+  win.skinStats = g
+end
+
+-- the XP bar: a deep violet glow in a bronze-edged trough, its numbers in the look's font
+function S:XPBar(win)
+  local P = win.parts or {}
+  local xp = P.xp
+  if not xp then return end
+  if xp.SetStatusBarTexture then xp:SetStatusBarTexture(A .. "bar") end
+  if xp.SetStatusBarColor then xp:SetStatusBarColor(0.60, 0.30, 0.95) end
+  local sheen = Tex(xp, "OVERLAY", 1, "fade"); sheen:SetAllPoints(); sheen:SetTexCoord(0, 1, 1, 0)
+  sheen:SetVertexColor(1, 1, 1, 0.12); sheen:SetBlendMode("ADD")
+  if P.xpText then P.xpText:SetFontObject(self.fonts.GameFontHighlightSmall); P.xpText.skinFontDone = true end
+end
+
+---------------------------------------------------------------- compact: two war banners beside the cat
+-- The compact window's character view leaves room either side of the cat's column: a tall war banner hangs
+-- in each, the lead colour with gold trim and the crest, so the narrow window is framed like a hall.
+function S:CompactBanners(win)
+  local P = win.parts or {}
+  if not P.left then return end
+  local list = {}
+  for k, side in ipairs({ "LEFT", "RIGHT" }) do
+    local f = CreateFrame("Frame", nil, win)
+    f:SetSize(74, 214)
+    Lvl(f, win, 3)
+    local sh = Tex(f, "BACKGROUND", 0, "radial"); sh:SetPoint("CENTER", 3, -6); sh:SetSize(124, 290); sh:SetVertexColor(0, 0, 0, 0.75)
+    local cloth = Tex(f, "BACKGROUND", 1, "standard"); cloth:SetAllPoints()
+    local trim = Tex(f, "BORDER", 1, "standard_trim"); trim:SetAllPoints()
+    local crest = Tex(f, "ARTWORK", 1, "crest"); crest:SetSize(56, 56); crest:SetPoint("CENTER", 0, 12)
+    local rod = Tex(f, "ARTWORK", 2, "rod"); rod:SetSize(96, 14); rod:SetPoint("BOTTOM", f, "TOP", 0, -6)
+    if side == "RIGHT" then crest:SetTexCoord(1, 0, 0, 1) end
+    f.cloth = cloth
+    list[k] = f
+  end
+  win.skinCompactBanners = list
+end
+function S:PlaceCompactBanners(win, show)
+  local list = win.skinCompactBanners
+  if not list then return end
+  local P = win.parts
+  local c = self:Lead()
+  for k, f in ipairs(list) do
+    f:ClearAllPoints()
+    if show then
+      if k == 1 then f:SetPoint("TOPRIGHT", P.left, "TOPLEFT", -22, -40) else f:SetPoint("TOPLEFT", P.left, "TOPRIGHT", 22, -40) end
+      f.cloth:SetVertexColor(c[1] * 1.3, c[2] * 1.3, c[3] * 1.3)
+    end
+    f:SetShown(show and true or false)
+  end
+end
+
+---------------------------------------------------------------- chess, the fight's ability bar and log
+function S:ChessBoard(tex)
+  tex:SetTexture(A .. "chess_board")
+  tex:SetTexCoord(0, 1, 0, 1)
+end
+
+-- the ability icons sit in a dark iron tray, each in its own iron slot; the fight log below gets a dark inset
+function S:AbilityBar(abar, page)
+  -- an iron action bar as wide as the icons on it (the count changes as abilities are trained)
+  local holder = CreateFrame("Frame", nil, abar)
+  holder:SetPoint("CENTER"); holder:SetSize(100, 38)
+  Lvl(holder, abar, -1)
+  local plate = Slices(holder, "BACKGROUND", 0, "btn_p")
+  plate:Color(0.55, 0.53, 0.51)
+  local shade = Tex(holder, "BACKGROUND", 1, "tray"); shade:SetPoint("TOPLEFT", 6, -5); shade:SetPoint("BOTTOMRIGHT", -6, 5)
+  holder:SetScript("OnUpdate", function(h)
+    local n = abar.count or 0
+    if n == h.n then return end
+    h.n = n
+    h:SetShown(n > 0)
+    local w = n * 34 - 4 + 22
+    h:SetWidth(w); plate:Size(w, 38)
+  end)
+  local log = page and page.advLogText
+  if log and page.advLogH then
+    local card = CreateFrame("Frame", nil, page, BT)
+    card:SetPoint("TOPLEFT", log, "TOPLEFT", -8, 6)
+    card:SetPoint("BOTTOMRIGHT", log, "TOPRIGHT", 8, -(page.advLogH + 4))
+    Lvl(card, page, 0)
+    if card.SetBackdrop then
+      card:SetBackdrop(self.backdrops.card)
+      card:SetBackdropColor(0.02, 0.018, 0.016, 0.55)
+      card:SetBackdropBorderColor(BRONZE[1], BRONZE[2], BRONZE[3], 0.55)
+    end
+    page.skinLogCard = card
+  end
+end
+function S:AbilitySlot(b)
+  local fr = Tex(b, "BACKGROUND", -2, "sq_n")
+  fr:SetPoint("TOPLEFT", -3, 3); fr:SetPoint("BOTTOMRIGHT", 3, -3)
+end
+
 ---------------------------------------------------------------- the window
 local NAV_W = 176          -- the navigation column (the pages move right by this much)
 function S:NavW(mode) if mode == "compact" then return 0 end; return NAV_W end
@@ -629,9 +814,16 @@ local function frameWindow(self, win)
   local P = win.parts
   if win.SetBackdrop then
     win:SetBackdrop(self.backdrops.window)
-    win:SetBackdropColor(0.62, 0.60, 0.58, 1)
+    win:SetBackdropColor(1, 1, 1, 1)
     win:SetBackdropBorderColor(IRONC[1], IRONC[2], IRONC[3], 1)
   end
+  -- the hall's light: darker towards the edges, a faint warm glow from above
+  local vig = Tex(win, "BACKGROUND", 1, "vignette")
+  vig:SetPoint("TOPLEFT", 7, -7); vig:SetPoint("BOTTOMRIGHT", -7, 7); vig:SetAlpha(0.85)
+  local warm = Tex(win, "BACKGROUND", 1, "radial", "ADD")
+  warm:SetPoint("TOPLEFT", win, "TOPLEFT", 120, 160); warm:SetPoint("BOTTOMRIGHT", win, "TOPRIGHT", -120, -300)
+  warm:SetVertexColor(TORCH[1] * 0.10, TORCH[2] * 0.07, TORCH[3] * 0.05, 1)
+  win.skinHallLight = warm
   -- the header: darker stone under the title, an iron band under it, iron brackets at the corners
   local shade = Tex(win, "BACKGROUND", 2, "fade")
   shade:SetPoint("TOPLEFT", 7, -7); shade:SetPoint("TOPRIGHT", -7, -7); shade:SetHeight(40)
@@ -678,7 +870,7 @@ local function frameWindow(self, win)
       local hl = P.bagBtn:GetHighlightTexture(); if hl then hl:SetVertexColor(TORCH[1], TORCH[2], TORCH[3], 0.6) end
     end
   end
-  if P.bagLabel then P.bagLabel:SetFontObject(self.fonts.GameFontNormalSmall) end
+  if P.bagLabel then P.bagLabel:SetFontObject(self.F.bag) end
   -- the close button: an iron square with an engraved X
   if P.close then
     local c = P.close
@@ -691,6 +883,19 @@ local function frameWindow(self, win)
     if c.SetDisabledTexture then c:SetDisabledTexture(A .. "close_p") end
   end
   if P.bagLabel and P.bagBtn then P.bagLabel:ClearAllPoints(); P.bagLabel:SetPoint("RIGHT", P.bagBtn, "LEFT", -10, 0) end
+  -- the other small header buttons in the same iron squares
+  if win.layoutButton then self:IconButton(win.layoutButton, "header") end
+  for _, i in ipairs({ win.TAB_ACH, win.TAB_SETTINGS }) do
+    local b = i and win.tabButtons and win.tabButtons[i]
+    if b and not b.skinIcon then
+      b.skinIcon = true
+      local fr = Tex(b, "BACKGROUND", -1, "sq_n"); fr:SetPoint("TOPLEFT", -4, 4); fr:SetPoint("BOTTOMRIGHT", 4, -4)
+    end
+  end
+  if win.faireButton then
+    local fr = Tex(win.faireButton, "BACKGROUND", -1, "sq_n")
+    fr:SetPoint("TOPLEFT", -4, 4); fr:SetPoint("BOTTOMRIGHT", 4, -4)
+  end
 end
 
 -- one navigation pennant
@@ -702,10 +907,6 @@ local function NavRow(self, parent, label, icon, onClick)
   local trim = Tex(b, "BORDER", 1, "pennant_trim"); trim:SetAllPoints(cloth); trim:Hide()
   local glow = Tex(b, "BORDER", 2, "btn_glow", "ADD")
   glow:SetPoint("TOPLEFT", 0, -2); glow:SetPoint("BOTTOMRIGHT", -14, 2); glow:SetTexCoord(0.02, 0.98, 0, 1); glow:Hide()
-  -- the two rings on the pole
-  for _, y in ipairs({ 7, -7 }) do
-    local r = Tex(b, "ARTWORK", 3, "ring"); r:SetSize(12, 12); r:SetPoint("CENTER", b, "LEFT", -1, y)
-  end
   local ic = Tex(b, "ARTWORK", 1); ic:SetSize(20, 20); ic:SetPoint("LEFT", 12, 0)
   if icon then ic:SetTexture(TCF.Icon(icon)); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
   local icf = Tex(b, "ARTWORK", 0, "sq_n"); icf:SetPoint("TOPLEFT", ic, -3, 3); icf:SetPoint("BOTTOMRIGHT", ic, 3, -3)
@@ -733,19 +934,20 @@ local function NavRow(self, parent, label, icon, onClick)
   local st = { hover = false, sel = false }
   function b:Paint()
     local c = S:Lead()
+    -- (the chosen banner hangs longest, its point still clear of the pillar's iron band)
     if st.sel then
       cloth:SetVertexColor(c[1] * 1.25, c[2] * 1.25, c[3] * 1.25)
       trim:Show()
       fs:SetFontObject(S.F.navSel)
-      self:SetWidth(NAV_W - 30)
+      self:SetWidth(NAV_W - 36)
     elseif st.hover then
       cloth:SetVertexColor(0.34, 0.24, 0.17)
       trim:Hide(); fs:SetFontObject(S.F.navHi)
-      self:SetWidth(NAV_W - 34)
+      self:SetWidth(NAV_W - 39)
     else
-      cloth:SetVertexColor(0.19, 0.17, 0.16)
+      cloth:SetVertexColor(0.15, 0.135, 0.125)
       trim:Hide(); fs:SetFontObject(S.F.nav)
-      self:SetWidth(NAV_W - 38)
+      self:SetWidth(NAV_W - 42)
     end
     glow:SetShown(st.hover)
     glow:SetAlpha(st.sel and 0.35 or 0.55)
@@ -1001,6 +1203,15 @@ function S:AfterWindow(win)
       local mode = self.layoutMode or (self.LayoutMode and self:LayoutMode()) or "full"
       local side = mode ~= "compact"
       if self.skinNav then self.skinNav:SetShown(side) end
+      if not side then
+        -- compact: Achievements and Settings by the title again (the sidebar holds them in the other views)
+        local achB = self.TAB_ACH and self.tabButtons and self.tabButtons[self.TAB_ACH]
+        local setB = self.TAB_SETTINGS and self.tabButtons and self.tabButtons[self.TAB_SETTINGS]
+        if achB then achB:Show() end
+        if setB then setB:Show() end
+        if P.coins then P.coins:SetFontObject(S.F.coinsSmall) end
+      elseif P.coins then P.coins:SetFontObject(S.F.coins) end
+      S:PlaceCompactBanners(self, (not side) and self.compactChar and true or false)
       if side then
         -- the text tabs stay (they keep the chosen state) but the banners take their place
         local icon = P.iconTabs or {}
@@ -1047,6 +1258,9 @@ function S:AfterWindow(win)
     end
     self:Stage(P.stage, bg)
   end
+  self:StatGrid(win)
+  self:XPBar(win)
+  self:CompactBanners(win)
   self:Apply(win)
   -- text a page sets later in a WoW font (a refresh) gets this look's font too: the page shown is looked
   -- over a few times a second
