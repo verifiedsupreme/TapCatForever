@@ -31,6 +31,7 @@ local function IconButton(parent, size)
   b.sel = b:CreateTexture(nil, "OVERLAY"); b.sel:SetPoint("TOPLEFT", -4, 4); b.sel:SetPoint("BOTTOMRIGHT", 4, -4)
   b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD"); b.sel:Hide()
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  if TCF:Skin().IconButton then TCF:Skin():IconButton(b, "prof") end   -- (the window's look, Skin.lua)
   return b
 end
 
@@ -342,6 +343,7 @@ TCF.UI.Builders.professions = function(page, win)
       r.box:SetBackdrop(U.BACKDROP_PANEL); r.box:SetBackdropColor(0.10, 0.12, 0.16, 1); r.box:SetBackdropBorderColor(0.45, 0.40, 0.55, 1)
     end
     r.box:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    if TCF:Skin().Showcase then TCF:Skin():Showcase(r.box, "spot") end   -- (the window's look, Skin.lua)
     r.box:SetScript("OnClick", function()
       if TCF.WorkshopRowClick then TCF:WorkshopRowClick(FAM(), r.spot) end
       TCF:RunOp(FAM(), r.spot); TCF:PlaySound("click"); win:Refresh()

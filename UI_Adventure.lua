@@ -472,6 +472,7 @@ TCF.UI.Builders.adventure = function(page, win)
   local art = scene:CreateTexture(nil, "BACKGROUND", nil, 1); art:SetPoint("TOPLEFT", 4, -4); art:SetPoint("BOTTOMRIGHT", -4, 4)
   local shade = scene:CreateTexture(nil, "BACKGROUND", nil, 2); shade:SetPoint("BOTTOMLEFT", 4, 4); shade:SetPoint("BOTTOMRIGHT", -4, 4)
   shade:SetHeight(70); shade:SetColorTexture(0, 0, 0, 0.15)
+  if TCF:Skin().FightScene then TCF:Skin():FightScene(scene) end   -- (the window's look, Skin.lua)
 
   local catHolder = CreateFrame("Frame", nil, scene)
   catHolder:SetSize(130, 130); catHolder:SetPoint("BOTTOMLEFT", 30, 10)
@@ -531,6 +532,7 @@ TCF.UI.Builders.adventure = function(page, win)
     f.bar = Bar(top, 96, 0.85, 0.15, 0.15); f.bar:SetPoint("TOP", 0, 8)
     f.name = Text(top, "GameFontNormalSmall"); f.name:SetPoint("BOTTOM", f.bar, "TOP", 0, 2); f.name:SetWidth(130)
     f.shake, f.fade, f.anim = 0, 0, 0
+    if TCF:Skin().EnemySlot then TCF:Skin():EnemySlot(f) end   -- (the window's look, Skin.lua)
     f:Hide()
     slots[i] = f
   end
@@ -549,9 +551,11 @@ TCF.UI.Builders.adventure = function(page, win)
       fs = fxLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); fs:SetShadowOffset(1, -1)
       floats[#floats + 1] = fs
     end
-    fs:SetFontObject(big and "GameFontNormalHuge" or "GameFontNormalLarge")
+    -- (the window's look can draw the numbers in its own font, higher over the health bars; Skin.lua)
+    local S = TCF:Skin()
+    fs:SetFontObject(S.FloatFont and S:FloatFont(big) or (big and "GameFontNormalHuge" or "GameFontNormalLarge"))
     fs:SetText(txt); fs:SetTextColor(r, g, b); fs:Show()
-    fs.active, fs.age, fs.x, fs.y = true, 0, x + random(-12, 12), y
+    fs.active, fs.age, fs.x, fs.y = true, 0, x + random(-12, 12), y + (S.float and S.float.dy or 0)
   end
 
   -- (1.6.0) enemies 5 or more levels above the cat: one plain line in the fight's top-left corner,

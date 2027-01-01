@@ -213,6 +213,8 @@ local function IconButton(parent, size, icon)
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints()
   if icon then b.icon:SetTexture(TCF.Icon(icon)); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  local S = TCF:Skin()
+  if S.IconButton and icon then S:IconButton(b, "header") end   -- (the window's look, Skin.lua)
   return b
 end
 
@@ -232,6 +234,8 @@ local function RoundButton(parent, size, icon)
     end
   end
   b.ring = b:CreateTexture(nil, "OVERLAY"); b.ring:SetAllPoints(); b.ring:SetTexture(ART .. "win\\tab_ring")
+  local S = TCF:Skin()
+  if S.RoundButton then S:RoundButton(b, size) end   -- (the window's look, Skin.lua)
   function b:SetSelected(on) self.selected = on and true or false; self:ShowGlow() end
   function b:ShowGlow()
     if self.selected then self.glow:SetAlpha(1); self.glow:Show()
@@ -655,9 +659,10 @@ local function SetupLayout(win)
       cv:SetPoint("TOPLEFT", win, "TOPLEFT", C.X / k, -(top + 60 * k) / k)
       if sign then sign:SetPoint("TOPLEFT", win, "TOPLEFT", C.X / k, -top / k) end
     else
+      local nx = TCF:SkinNavW(mode)   -- (a look with a side navigation column moves it right, Skin.lua)
       cv:SetScale(1)
-      cv:SetPoint("TOPLEFT", win, "TOPLEFT", 16, -106)
-      if sign then sign:SetPoint("TOPLEFT", win, "TOPLEFT", 16, -46) end
+      cv:SetPoint("TOPLEFT", win, "TOPLEFT", 16 + nx, -106)
+      if sign then sign:SetPoint("TOPLEFT", win, "TOPLEFT", 16 + nx, -46) end
     end
     if cv.OnPlaced then cv:OnPlaced(mode, mode == "compact" and C.CW / CASINO_W or 1) end
   end
@@ -677,7 +682,10 @@ local function SetupLayout(win)
     if compact then CompactGeom(menu) end
     if not menu then self.menuOpen = nil end
     local paneW = (mode == "full") and TCF.WIN_PANE_W or 0
-    local w, h = W - TCF.WIN_PANE_W + paneW, H
+    -- (a look with a side navigation column: the window is that much wider, everything moves right; 0 in
+    -- the classic look, Skin.lua)
+    local navW = TCF:SkinNavW(mode)
+    local w, h = W - TCF.WIN_PANE_W + paneW + navW, H
     if compact then w, h = C.W, C.H end
     -- keep the top-left corner where it is, or with keepRight the right column (tabs and pages)
     local x, y = self:ScreenTopLeft()
@@ -713,7 +721,7 @@ local function SetupLayout(win)
       left:SetPoint("TOPLEFT", self, "TOPLEFT", (C.X + (C.CW - LEFT_W * C.S) / 2) / C.S, C.PAGE_Y / C.S)
     else
       left:SetScale(1)
-      left:SetPoint("TOPLEFT", self, "TOPLEFT", 16, -46)
+      left:SetPoint("TOPLEFT", self, "TOPLEFT", 16 + navW, -46)
     end
     left:SetShown((mode == "full" and self:PaneShown()) or charView and true or false)
     -- the pages
@@ -723,7 +731,7 @@ local function SetupLayout(win)
       right:SetPoint("TOPLEFT", self, "TOPLEFT", C.X / C.S, C.PAGE_Y / C.S)
     else
       right:SetScale(1)
-      right:SetPoint("TOPLEFT", self, "TOPLEFT", RIGHT_X + paneW, RIGHT_Y)
+      right:SetPoint("TOPLEFT", self, "TOPLEFT", RIGHT_X + paneW + navW, RIGHT_Y)
     end
     right:SetShown(not charView)
     placeCasino(mode)

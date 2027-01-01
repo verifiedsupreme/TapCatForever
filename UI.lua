@@ -22,18 +22,26 @@ local function Panel(parent, w, h, alpha)
     f:SetBackdrop(BACKDROP_PANEL)
     f:SetBackdropColor(0.06, 0.05, 0.09, alpha or 0.85)
     f:SetBackdropBorderColor(0.45, 0.40, 0.55, 1)
+    local S = TCF:Skin()
+    if S.Panel then S:Panel(f, w, h, alpha) end   -- (the window's look, Skin.lua)
   end
   return f
 end
 
 local function Text(parent, font, txt, justify)
-  local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+  local fs = parent:CreateFontString(nil, "OVERLAY", TCF:SkinFont(font or "GameFontHighlight"))
   if txt then fs:SetText(txt) end
   if justify then fs:SetJustifyH(justify) end
   return fs
 end
 
 local function Button(parent, txt, w, h, onClick)
+  local S = TCF:Skin()
+  if S.MakeButton then   -- (the window's look, Skin.lua: its own buttons, same size, text and click)
+    local b = S:MakeButton(parent, txt, w or 100, h or 22)
+    b:SetScript("OnClick", onClick)
+    return b
+  end
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w or 100, h or 22)
   b:SetText(txt)
@@ -59,7 +67,7 @@ function TCF.UI.FitTitleLine(fs, plain)
   if fs.small then small = w > room * 10 / 12 else small = w > room end
   if small ~= (fs.small or false) and fs.SetFontObject then
     fs.small = small
-    fs:SetFontObject(small and "GameFontHighlightSmall" or "GameFontHighlight")
+    fs:SetFontObject(TCF:SkinFont(small and "GameFontHighlightSmall" or "GameFontHighlight"))
   end
   return small
 end
@@ -366,7 +374,7 @@ end
 local function ItemCell(parent, size)
   local b = CreateFrame("Button", nil, parent, BT)
   b:SetSize(size, size)
-  if b.SetBackdrop then b:SetBackdrop(BACKDROP_PANEL) end
+  if b.SetBackdrop then b:SetBackdrop(TCF.UI.BACKDROP_PANEL or BACKDROP_PANEL) end
   b.pic = ItemPicture(b, size - 8); b.pic:SetPoint("CENTER")
   -- the check, the count and the price/source label sit on a layer above the picture (a child
   -- frame draws over its parent's text, and a faded picture made the label look see-through)
@@ -461,7 +469,7 @@ end
 function TCF.UI.GearButton(parent, size)
   local b = CreateFrame("Button", nil, parent, BT)
   b:SetSize(size, size)
-  if b.SetBackdrop then b:SetBackdrop(BACKDROP_PANEL) end
+  if b.SetBackdrop then b:SetBackdrop(TCF.UI.BACKDROP_PANEL or BACKDROP_PANEL) end
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 4, -4); b.icon:SetPoint("BOTTOMRIGHT", -4, 4)
   b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   b.count = Text(b, "NumberFontNormalSmall", nil, "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -771,6 +779,8 @@ function TCF:ToggleWindow()
 end
 
 function TCF:CreateWindow()
+  -- the window's look (Skin.lua), read again from the saved setting as the window is built
+  TCF.SKIN = nil; TCF:Skin()
   local W, H = 920, 620
   local win = CreateFrame("Frame", "TapCatForeverWindow", UIParent, BT)
   win:SetSize(W, H); win:SetPoint("CENTER")
@@ -782,7 +792,7 @@ function TCF:CreateWindow()
     s:StopMovingOrSizing()
     if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end   -- (1.9.2) the Compendium stays off the cat
   end)
-  if win.SetBackdrop then win:SetBackdrop(BACKDROP_DIALOG) end
+  if win.SetBackdrop then win:SetBackdrop(TCF.UI.BACKDROP_DIALOG or BACKDROP_DIALOG) end
   win:Hide()
   tinsert(UISpecialFrames, "TapCatForeverWindow")
   self.window = win
@@ -1597,6 +1607,22 @@ function TCF:CreateWindow()
     end
     local stTitle = Text(st, "GameFontNormalLarge", "Settings", "LEFT")
     Place(stTitle, 16, 14, 200, 16, "title", "Settings")
+    -- the window's look (Skin.lua): each click moves to the next look and reloads the UI
+    do
+      local function lookName() return "Look: " .. (TCF:Skin().name or "Classic") end
+      local lb = Button(st, lookName(), 130, 24, function()
+        local list, cur, nextKey = TCF.SKIN_LIST or {}, TCF:SkinKey(), nil
+        for k, s in ipairs(list) do if s.key == cur then nextKey = (list[k + 1] or list[1]).key end end
+        TCF:PlaySound("click")
+        TCF:SetSkin(nextKey or "classic")
+      end)
+      Place(lb, 226, 8, 130, 24, "button", "Look")
+      Tip(lb, function(tt)
+        tt:AddLine("Window look", 1, 0.82, 0)
+        tt:AddLine("Changes how this window looks. Classic is the usual look, War Banner has stone, iron and banners. Your UI reloads to switch. Also /tcf skin banner or /tcf skin classic.", 1, 1, 1, true)
+      end)
+      win.lookButton = lb
+    end
     -- (1.7.11) the TapCat Discord: its link to copy, and the thank you for joining (Discord.lua)
     do
       local db = Button(st, "     Join our Discord", 180, 24, function() TCF:ShowDiscord(); TCF:PlaySound("click") end)

@@ -116,6 +116,8 @@ Dungeons.lua
 RealBosses.lua
 RealDungeons.lua
 BossEffects.lua
+Skin.lua
+Skin_banner.lua
 UI.lua
 UI_ModelFit.lua
 ChestReel.lua
