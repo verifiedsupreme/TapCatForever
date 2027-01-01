@@ -56,6 +56,9 @@ local OWN = {
   Title = { "title", 22, GOLD, "OUTLINE" }, Banner = { "title", 17, { 1, 0.88, 0.55 } },
   Label = { "title", 11, { 1, 0.93, 0.74 }, "OUTLINE" }, Num = { "bold", 13, WHITE, "OUTLINE" },
   NumBig = { "title", 17, WHITE, "OUTLINE" }, Level = { "title", 13, { 1, 0.95, 0.8 }, "OUTLINE" },
+  Head = { "title", 14, { 0.97, 0.93, 0.84 } },
+  TagHot = { "title", 11.5, { 1, 1, 1 } },
+  Name = { "title", 17, GOLD, "OUTLINE" },
   Badge = { "bold", 10, WHITE, "OUTLINE" }, Tag = { "title", 9.5, { 1, 0.9, 0.62 } }, Small = { "body", 9.5, { 0.85, 0.85, 0.9 } },
 }
 

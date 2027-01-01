@@ -397,6 +397,10 @@ TCF.UI.Builders.professions = function(page, win)
     -- a little "+gold +material" pop-up rises from the tool on every click
     r.pop = Text(r, "GameFontNormal"); r.pop:SetPoint("BOTTOM", r.pick, "TOP", 0, 0); r.pop:Hide()
     r.pickLabel = Text(r, "GameFontDisableSmall", "By hand"); r.pickLabel:SetPoint("TOP", r.pick, "BOTTOM", 0, -1)
+    if TCF:IsSkin("town") then
+      -- (looks: the Town Hub) its taller font: the tool a little higher, so "By hand" stays inside the row
+      r.pick:SetPoint("RIGHT", -130, 6); r.pickLabel:SetFontObject(TCF:Skin().own.Small); r.pickLabel:SetPoint("TOP", r.pick, "BOTTOM", 0, 0)
+    end
     r.pick:SetScript("OnUpdate", function(b, e)
       if not r.popT then return end
       r.popT = r.popT - e

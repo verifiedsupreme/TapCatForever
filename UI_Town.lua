@@ -148,12 +148,12 @@ local DECOR = {
   { "bush", 748, 600, 0.8 }, { "flowers", 500, 476, 1.0 }, { "flowers", 604, 480, 1.0 }, { "flowers", 440, 612, 1.0, 10 },
   { "lamp", 516, 380, 1.0, 5 }, { "lamp", 586, 380, 1.0, 5 }, { "lamp", 506, 640, 1.0, 20 }, { "lamp", 598, 640, 1.0, 20 },
   { "banner", 486, 300, 0.9, 30 }, { "banner", 616, 300, 0.9, 30 }, { "barrels", 1060, 470, 0.8 }, { "barrels", 748, 540, 0.8 },
-  { "well", 372, 570, 0.8, 12 }, { "rocks", 90, 430, 0.9 }, { "rocks", 996, 604, 0.8 }, { "fence", 330, 712, 0.8 },
-  { "fence", 406, 714, 0.8 }, { "campfire", 66, 612, 0.9 },
+  { "well", 372, 570, 0.8, 12 }, { "rocks", 90, 430, 0.9 }, { "rocks", 996, 604, 0.8 },
+  { "campfire", 690, 708, 0.9 }, { "helper", 724, 712, 0.9, 10 }, { "bush", 650, 716, 0.7 },
 }
 -- the gathering spots round the site, and the garden's plots
 local SPOTS = { { 52, 420 }, { 104, 442 }, { 166, 450 }, { 226, 436 }, { 272, 408 }, { 24, 392 }, { 236, 384 }, { 62, 466 }, { 128, 478 } }
-local PLOTS = { { 318, 650 }, { 390, 652 }, { 462, 654 }, { 310, 688 }, { 384, 690 }, { 458, 692 }, { 246, 650 }, { 238, 688 }, { 174, 650 } }
+local PLOTS = { { 318, 648 }, { 390, 650 }, { 462, 652 }, { 314, 686 }, { 388, 688 }, { 460, 690 }, { 310, 724 }, { 386, 726 }, { 458, 728 } }
 
 ---------------------------------------------------------------- building the hub
 function Town:Build(win)
@@ -219,12 +219,29 @@ function Town:Build(win)
   self.plots = {}
   for i, p in ipairs(PLOTS) do self.plots[i] = sprite(low, "plot_empty", p[1], p[2], 0.8) end
   self.fisher = sprite(low, "fisher", 880, 622, 0.8)
+  -- the garden's sign (Herbalism): a plate by the plots, a click opens the garden
+  local gs = CreateFrame("Button", nil, self.tagLayer); gs:SetSize(64, 17)
+  gs:SetPoint("CENTER", scene, "TOPLEFT", 390, -610)
+  local gst = gs:CreateTexture(nil, "BACKGROUND"); gst:SetAllPoints(); gst:SetTexture(ART .. "ui_plate"); gst:SetAlpha(0.9)
+  gs.text = fs(gs, own("Tag"), "Garden"); gs.text:SetPoint("CENTER", 0, 0)
+  local gw = tonumber(gs.text.GetStringWidth and gs.text:GetStringWidth())
+  if gw then gs:SetWidth(gw + 20) end
+  gs:SetScript("OnClick", function() TCF:PlaySound("click"); openProf("herbalism")() end)
+  U().Tip(gs, function(tt) tt:AddLine("Garden", 1, 0.82, 0); tt:AddLine("Your herb plots. Plant seeds and pick what is ripe.", 1, 1, 1, true) end)
+  self.gardenSign = gs
 
   self:BuildCat(base + 60)
   self:BuildParticles(base + 70)
-  -- the dim over the homestead while a window is open
+  -- depth: a soft vignette round the scene's edges (over the places, under the plates and the bar)
+  local vig = CreateFrame("Frame", nil, scene); vig:SetAllPoints(); vig:SetFrameLevel(base + 57)
+  if vig.EnableMouse then vig:EnableMouse(false) end
+  local vt = tex(vig, "OVERLAY", "ui_vignette"); vt:SetAllPoints(); vt:SetAlpha(1)
+  self.vignette = vt
+  -- the dim over the homestead while a window is open, and the window's drop shadow on it
   local dim = CreateFrame("Frame", nil, hub); dim:SetAllPoints(); dim:SetFrameLevel(base + 90)
   local dt = dim:CreateTexture(nil, "OVERLAY"); dt:SetAllPoints(); dt:SetColorTexture(0.02, 0.03, 0.07, 0.62)
+  local sh = dim:CreateTexture(nil, "OVERLAY", nil, 3); sh:SetTexture(ART .. "ui_shadow")
+  sh:SetPoint("TOPLEFT", win, "TOPLEFT", -46, 40); sh:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 46, -56)
   dim:Hide(); self.dim = dim
   self:BuildTopBar(base + 120)
   self:BuildNews(base + 100)
@@ -242,6 +259,14 @@ function Town:Build(win)
     if acc >= 1 then acc = 0; Town:Refresh(true) end
   end)
   return hub
+end
+
+-- a ready badge breathes: a warm glow behind it (Animate)
+function Town:BadgeGlow(badge)
+  local g = badge:CreateTexture(nil, "BACKGROUND"); g:SetTexture(ART .. "ui_glow"); g:SetBlendMode("ADD")
+  g:SetPoint("TOPLEFT", -12, 12); g:SetPoint("BOTTOMRIGHT", 12, -12); g:SetVertexColor(1, 0.45, 0.25); g:SetAlpha(0.6)
+  self.badgeGlows = self.badgeGlows or {}
+  self.badgeGlows[#self.badgeGlows + 1] = g
 end
 
 function Town:MakePlace(d, level)
@@ -273,6 +298,7 @@ function Town:MakePlace(d, level)
   -- its name on a small plate at its foot (always there, as in a browser game's town)
   local tag = CreateFrame("Frame", nil, self.tagLayer); tag:SetSize(80, 17)
   local tt = tag:CreateTexture(nil, "BACKGROUND"); tt:SetAllPoints(); tt:SetTexture(ART .. "ui_plate"); tt:SetAlpha(0.9)
+  tag.plate = tt
   tag.text = fs(tag, own("Tag")); tag.text:SetPoint("CENTER", 0, 0)
   b.tag = tag
   b:SetScript("OnEnter", function(s) Town:Hover(s, true) end)
@@ -285,6 +311,7 @@ function Town:MakePlace(d, level)
   local badge = CreateFrame("Frame", nil, b); badge:SetSize(24, 24); badge:SetPoint("TOPRIGHT", -4, -2)
   badge:SetFrameLevel(level + 1)
   local bt = badge:CreateTexture(nil, "ARTWORK"); bt:SetAllPoints(); bt:SetTexture(ART .. "ui_badge")
+  Town:BadgeGlow(badge)
   badge.text = fs(badge, own("Badge")); badge.text:SetPoint("CENTER", 0, 0)
   badge:Hide()
   b.badge = badge
@@ -364,6 +391,7 @@ function Town:BuildParticles(level)
   add("ui_smoke", 5, function(p) return 244, 338, "smoke" end)
   add("ui_spark", 8, function(p) return 550, 540, "spark" end, "ADD")
   add("ui_spark", 7, function(p) return 900, 620, "firefly" end, "ADD")
+  add("ui_spark", 5, function(p) return 690, 700, "ember" end, "ADD")
 end
 
 function Town:Animate(t, el)
@@ -375,6 +403,8 @@ function Town:Animate(t, el)
   if self.sun then self.sun:SetAlpha(0.42 + 0.1 * sin(t * 0.7)) end
   if self.rays and self.rays.SetRotation then self.rays:SetRotation(t * 0.08) end
   if self.catGlow then self.catGlow:SetAlpha(0.75 + 0.15 * sin(t * 1.6)) end
+  local ba = 0.45 + 0.35 * sin(t * 3.2)
+  for _, g in ipairs(self.badgeGlows or {}) do g:SetAlpha(ba) end
   for _, p in ipairs(self.fx or {}) do
     local ph = (t * 0.18 + p.phase) % 1
     local x, y, kind = p.spawn(p)
@@ -390,6 +420,10 @@ function Town:Animate(t, el)
       p:SetSize(10, 10); p:SetAlpha(0.5 + 0.5 * sin(ph * 12.6))
       p:ClearAllPoints(); p:SetPoint("CENTER", self.scene, "TOPLEFT", x + cos(a) * r, -(y - 30 - sin(a) * r * 0.3 - ph * 40))
       p:SetVertexColor(1, 0.9, 0.55)
+    elseif kind == "ember" then
+      local e = (t * 0.45 + p.phase) % 1
+      p:SetSize(6, 6); p:SetAlpha((1 - e) * 0.9); p:SetVertexColor(1, 0.6, 0.2)
+      p:ClearAllPoints(); p:SetPoint("CENTER", self.scene, "TOPLEFT", x + sin(e * 9 + p.phase * 20) * 6, -(y - 8 - e * 46))
     else
       local a = p.phase * 40 + t * 0.6
       p:SetSize(7, 7); p:SetAlpha(0.35 + 0.35 * sin(t * 2 + p.phase * 9))
@@ -456,7 +490,8 @@ function Town:BuildTopBar(level)
   pill(3, TCF.Icon("INV_Misc_Ticket_Darkmoon_01"), function(tt) tt:AddLine("Faire tickets", 1, 0.82, 0); tt:AddLine("Won at the Darkmoon Faire.", 1, 1, 1, true) end)
   -- the big feature icons with their labels and ready badges
   self.features = {}
-  local x0, step = 496, 58
+  self.featByName = {}
+  local x0, step = 486, 56
   for i, f in ipairs(FEATURES) do
     local b = CreateFrame("Button", nil, bar); b:SetSize(46, 46); b:SetPoint("TOPLEFT", x0 + (i - 1) * step, -9)
     b:SetFrameLevel(level + 3)
@@ -466,8 +501,14 @@ function Town:BuildTopBar(level)
     local fr = tex(b, "OVERLAY", "ui_iconframe"); fr:SetPoint("TOPLEFT", -6, 6); fr:SetPoint("BOTTOMRIGHT", 6, -6)
     local gl = tex(b, "HIGHLIGHT", "ui_glow"); gl:SetBlendMode("ADD"); gl:SetPoint("TOPLEFT", -14, 14); gl:SetPoint("BOTTOMRIGHT", 14, -14); gl:SetAlpha(0.5)
     local lab = fs(b, own("Label"), f[4] or f[1]); lab:SetPoint("TOP", b, "BOTTOM", 0, -5)
+    -- selected (its page is open): a warm light behind it and a gold line under its label
+    local sg = tex(b, "BACKGROUND", "ui_glow", -1); sg:SetBlendMode("ADD"); sg:SetPoint("TOPLEFT", -26, 26); sg:SetPoint("BOTTOMRIGHT", 26, -26)
+    sg:SetVertexColor(1, 0.75, 0.3); sg:SetAlpha(1); sg:Hide()
+    local sb = tex(b, "OVERLAY", "ui_underline"); sb:SetSize(70, 9); sb:SetPoint("TOP", lab, "BOTTOM", 0, 1); sb:Hide()
+    b.selGlow, b.selBar, b.label, b.icon = sg, sb, lab, ic
     local badge = CreateFrame("Frame", nil, b); badge:SetSize(22, 22); badge:SetPoint("TOPRIGHT", 9, 8); badge:SetFrameLevel(level + 6)
     local bt2 = badge:CreateTexture(nil, "ARTWORK"); bt2:SetAllPoints(); bt2:SetTexture(ART .. "ui_badge")
+    Town:BadgeGlow(badge)
     badge.text = fs(badge, own("Badge")); badge.text:SetPoint("CENTER", 0, 0)
     badge:Hide()
     b.badge, b.key = badge, f[2]
@@ -483,6 +524,7 @@ function Town:BuildTopBar(level)
       elseif f[2] == "bag" then tt:AddLine("Unopened chests from quests, dungeons, raids, expeditions and level-ups.", 1, 1, 1, true) end
     end)
     self.features[f[4] or f[1]] = b
+    self.featByName[f[1]] = b
   end
   -- close and settings, small round buttons at the far right
   local close = CreateFrame("Button", nil, bar); close:SetFrameLevel(level + 4)
@@ -501,17 +543,19 @@ end
 function Town:BuildNews(level)
   local hub = self.hub
   local n = CreateFrame("Frame", nil, hub, U().BT)
-  n:SetSize(270, 118); n:SetPoint("BOTTOMLEFT", 12, 12); n:SetFrameLevel(level)
+  n:SetSize(256, 134); n:SetPoint("BOTTOMLEFT", 12, 12); n:SetFrameLevel(level)
   S:StylePanel(n, 0.78)
   local title = fs(n, own("Label"), "Town news", "LEFT"); title:SetPoint("TOPLEFT", 12, -9)
-  local div = tex(n, "ARTWORK", "ui_divider"); div:SetSize(246, 10); div:SetPoint("TOPLEFT", 12, -24)
+  local div = tex(n, "ARTWORK", "ui_divider"); div:SetSize(232, 10); div:SetPoint("TOPLEFT", 12, -24)
   n.lines = {}
   for i = 1, 5 do
     local l = fs(n, S.fonts.GameFontHighlightSmall, nil, "LEFT")
-    l:SetPoint("TOPLEFT", 14, -36 - (i - 1) * 15); l:SetWidth(246)
-    if l.SetWordWrap then l:SetWordWrap(false) end
+    l:SetPoint("TOPLEFT", 14, -36 - (i - 1) * 15); l:SetWidth(232)
+    if l.SetWordWrap then l:SetWordWrap(i == 5) end
+    if i == 5 and l.SetMaxLines then l:SetMaxLines(2) end
     n.lines[i] = l
   end
+  n.lines[5]:SetTextColor(0.78, 0.80, 0.86)
   self.news = n
 end
 
@@ -534,7 +578,9 @@ function Town:NewsLines()
   local o = ops()
   local owned, hired = 0, 0
   for i = 1, 9 do local st = o[i]; if st and (st.n or 0) > 0 then owned = owned + 1; if st.mgr then hired = hired + 1 end end end
-  if F then
+  if F and owned == 0 then
+    out[#out + 1] = string.format("|cffffd100%s|r  none yet, your first %s is for sale", F.spotsTitle, F.spotNoun)
+  elseif F then
     out[#out + 1] = string.format("|cffffd100%s|r  %d %s, %d %s working", F.spotsTitle, owned, owned == 1 and F.spotNoun or F.spotNounPlural, hired, hired == 1 and F.hire or F.hirePlural)
   end
   if unlocked("herbalism") then
@@ -544,7 +590,12 @@ function Town:NewsLines()
     out[#out + 1] = string.format("|cffffd100Garden|r  %d plots, %d ready to pick", n, ripe)
   end
   local log = TCF.noticeLog
-  if log and #log > 0 then out[#out + 1] = tostring(log[#log]) end
+  if log and #log > 0 then
+    -- the latest notice, its first sentence
+    local l = tostring(log[#log])
+    local first = l:match("^(.-[%.])%s") or l
+    out[#out + 1] = (first:gsub("%s*%b()", ""))
+  end
   return out
 end
 
@@ -558,14 +609,13 @@ function Town:BuildHover(level)
 end
 function Town:Hover(b, on)
   b.glow:SetShown(on)
-  local p = self.plate
+  local tag = b.tag
+  tag.text:SetFontObject(own(on and "TagHot" or "Tag"))
+  tag.plate:SetVertexColor(on and 1.25 or 1, on and 1.1 or 1, on and 0.8 or 1); tag.plate:SetAlpha(on and 1 or 0.9)
+  local tw = tonumber(tag.text.GetStringWidth and tag.text:GetStringWidth())
+  if tw then tag:SetWidth(tw + (on and 26 or 20)); tag:SetHeight(on and 20 or 17) end
   if on then
     local label = placeLabel(b.def)
-    p.text:SetText(label)
-    local w = tonumber(p.text.GetStringWidth and p.text:GetStringWidth()) or (#label * 9)
-    p:SetWidth(max(120, w + 48))
-    p:ClearAllPoints(); p:SetPoint("BOTTOM", b, "TOP", 0, -4)
-    p:Show()
     GameTooltip:SetOwner(b, "ANCHOR_NONE")
     GameTooltip:SetPoint("TOP", b, "BOTTOM", 0, 0)
     GameTooltip:AddLine(label, 1, 0.82, 0)
@@ -574,7 +624,6 @@ function Town:Hover(b, on)
     GameTooltip:AddLine("Click to open", 0.5, 0.8, 1)
     GameTooltip:Show()
   else
-    p:Hide()
     GameTooltip:Hide()
   end
 end
@@ -636,10 +685,16 @@ function Town:Refresh(light)
     if v then setSprite(t, "plot_" .. v, 0.8); t:Show() else t:Hide() end
   end
   self.fisher:SetShown(unlocked("fishing"))
+  self.gardenSign:SetShown(herb)
   self:RefreshTop()
   -- news
   local lines = self:NewsLines()
   for i, l in ipairs(self.news.lines) do l:SetText(lines[i] or "") end
+  -- the panel as tall as its lines (the last one can take two)
+  local n = #lines
+  local last = self.news.lines[min(n, 5)]
+  local lw = last and tonumber(last.GetStringWidth and last:GetStringWidth()) or 0
+  self.news:SetHeight(44 + min(n, 5) * 15 + ((lw > 232) and 15 or 0))
   if not light and self.cat then
     local look = safe(TCF.GetAppearance, TCF)
     if look then
@@ -675,6 +730,21 @@ function Town:RefreshTop()
   self.money[3].text:SetText(TCF.Commas(tk or 0))
 end
 
+-- the top bar's icon for the open page lights up (none on the homestead)
+local FEAT_OF = { Abilities = "Adventure", Expeditions = "Adventure" }
+function Town:SelectFeature(name)
+  if not self.featByName then return end
+  name = name and (FEAT_OF[name] or name)
+  for n, b in pairs(self.featByName) do
+    local on = (n == name)
+    b.selGlow:SetShown(on); b.selBar:SetShown(on)
+    if on then b.label:SetTextColor(1, 1, 1) else b.label:SetTextColor(1, 0.93, 0.74) end
+    -- with a page open the other icons step back a little, so the open one stands out
+    local k = (name and not on) and 0.62 or 1
+    b.icon:SetVertexColor(k, k, k); b.label:SetAlpha((name and not on) and 0.75 or 1)
+  end
+end
+
 ---------------------------------------------------------------- opening and closing
 function Town:Active()
   local win = TCF.window
@@ -691,6 +761,7 @@ function Town:Home()
   self:SyncDim()
 end
 
+local TAB_BY_NAME = { TAB_WARDROBE = "Appearance", TAB_SHOP = "Shop" }
 -- a tab (a window field name like "TAB_GEAR", or its number) in the window over the homestead
 function Town:Open(tab, after)
   local win = TCF.window
@@ -698,6 +769,11 @@ function Town:Open(tab, after)
   if not win:IsCompact() then self.hub:Show() end
   if not win:IsShown() then win:Show() end
   local i = type(tab) == "number" and tab or win[tab]
+  if type(i) ~= "number" then i = nil end
+  if not i and TAB_BY_NAME[tab] then
+    -- (the window doesn't name every tab: find it by its name)
+    for k, n in ipairs(win.tabNames or {}) do if n == TAB_BY_NAME[tab] then i = k end end
+  end
   if i then
     if after then after(win) end
     win:SelectTab(i)
@@ -717,7 +793,147 @@ function Town:SyncDim()
   local open = win and win:IsShown() and not win:IsCompact()
   self.dim:SetShown(open and true or false)
   self.news:SetShown(not open)
+  if not open then self:SelectFeature(nil)
+  elseif win.tabNames then self:SelectFeature(win.tabNames[win.PageIndex and win:PageIndex() or win.tab]) end
   if self.plate then self.plate:Hide() end
+end
+
+---------------------------------------------------------------- the window's title band and page header
+-- One way round the town: the top bar's icons. So the window's own two rows of tabs and its header
+-- icons (Compendium, Achievements, Settings, tickets: all in the top bar) stay hidden in the full and
+-- narrow window; the title band has Back to town on the left and the window's own two buttons (fold
+-- the character column, compact) by the close button. Where the tabs were, a header names the page.
+local HEAD = {
+  Gear = { "INV_Helmet_03", "Your cat's gear for this class. Pick a slot to change what it wears." },
+  Adventure = { "INV_Sword_04", "Your cat fights through zones and dungeons." },
+  Abilities = { "Ability_Warrior_BattleShout", "Train your cat's abilities for Adventure." },
+  Expeditions = { "INV_Misc_Map_01", "Send your cats out on expeditions." },
+  Professions = { "Trade_BlackSmithing", "Gathering and crafting. Buy spots, hire helpers and craft gear." },
+  Appearance = { "INV_Misc_Cape_02", "The cosmetics you collected. Cosmetic only." },
+  Quests = { "INV_Misc_Note_01", "Quests and their rewards." },
+  Shop = { "INV_Box_01", "Cat skins, chests and cosmetics for TapCoins." },
+  Leaderboard = { "INV_Crown_02", "Cats of players on your realm." },
+  Achievements = { "Achievement_General", "Your cat's trophies and achievements." },
+  Settings = { "Trade_Engineering", "Cat, display, chat and sound options, help and info." },
+}
+
+function Town:BuildHeader(win)
+  local base = win:GetFrameLevel() or 1
+  local back = CreateFrame("Button", nil, win)
+  S:StyleButton(back); back:SetSize(128, 24)
+  back:SetPoint("TOPLEFT", win, "TOPLEFT", 24, -12)
+  back:SetText("\226\128\185  Back to town")
+  back:SetFrameLevel(base + 312)
+  back:SetScript("OnClick", function() TCF:PlaySound("click"); Town:Home() end)
+  U().Tip(back, function(tt) tt:AddLine("Back to town", 1, 0.82, 0); tt:AddLine("Close this window and go back to your homestead.", 1, 1, 1, true) end)
+  win.townBack = back
+  -- the fold and compact buttons in gold frames
+  for _, b in ipairs({ win.paneButton, win.layoutButton }) do
+    if b then
+      local fr = tex(b, "OVERLAY", "ui_iconframe", 6); fr:SetPoint("TOPLEFT", -5, 5); fr:SetPoint("BOTTOMRIGHT", 5, -5)
+      b:SetFrameLevel(base + 312)
+    end
+  end
+  -- the page header: the page's icon in a gold frame and what the page is for, a gold line at the left
+  local head = CreateFrame("Frame", nil, win, U().BT); head:SetSize(560, 48)
+  S:StylePanel(head, 0.82)
+  head:SetFrameLevel(base + 6)
+  local acc = head:CreateTexture(nil, "ARTWORK"); acc:SetTexture(ART .. "ui_white"); acc:SetVertexColor(1, 0.78, 0.3)
+  acc:SetPoint("TOPLEFT", 4, -6); acc:SetPoint("BOTTOMLEFT", 4, 6); acc:SetWidth(3)
+  local ib = CreateFrame("Frame", nil, head); ib:SetSize(34, 34); ib:SetPoint("LEFT", 16, 0)
+  local ic = ib:CreateTexture(nil, "ARTWORK"); ic:SetAllPoints(); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  local ifr = tex(ib, "OVERLAY", "ui_iconframe"); ifr:SetPoint("TOPLEFT", -5, 5); ifr:SetPoint("BOTTOMRIGHT", 5, -5)
+  head.icon = ic
+  head.text = fs(head, own("Head"), nil, "LEFT"); head.text:SetPoint("LEFT", ib, "RIGHT", 14, 0); head.text:SetWidth(480)
+  head:Hide()
+  win.townHead = head
+end
+
+-- compact: in place of the addon's title, the cat's portrait in a gold ring with its level, its name and class
+function Town:BuildMini(win)
+  local base = win:GetFrameLevel() or 1
+  local m = CreateFrame("Frame", nil, win); m:SetSize(200, 36); m:SetPoint("TOPLEFT", win, "TOPLEFT", 22, -2)
+  m:SetFrameLevel(base + 312)
+  local pf = CreateFrame("Frame", nil, m); pf:SetSize(28, 28); pf:SetPoint("LEFT", 5, 2)
+  if pf.SetClipsChildren then pf:SetClipsChildren(true) end
+  local pbg = pf:CreateTexture(nil, "BACKGROUND"); pbg:SetAllPoints(); pbg:SetTexture(ART .. "ui_iconback")
+  local ok, cat = pcall(TCF.CreateCat, pf, 54, { preview = true })
+  if ok and cat then cat.frame:SetPoint("TOP", pf, "TOP", 0, 3); m.cat = cat end
+  local ring = CreateFrame("Frame", nil, m); ring:SetSize(37, 37); ring:SetPoint("CENTER", pf, "CENTER", 0, -2)
+  ring:SetFrameLevel(base + 316)
+  local rt = tex(ring, "ARTWORK", "ui_portrait"); rt:SetAllPoints()
+  m.lvlText = fs(ring, own("Badge")); m.lvlText:SetPoint("BOTTOM", 0, 1)
+  m.nameText = fs(m, own("Name"), nil, "LEFT"); m.nameText:SetPoint("TOPLEFT", pf, "TOPRIGHT", 12, 3)
+  m.subText = fs(m, S.fonts.GameFontHighlightSmall, nil, "LEFT"); m.subText:SetPoint("TOPLEFT", m.nameText, "BOTTOMLEFT", 1, -2)
+  m:Hide()
+  win.townMini = m
+end
+
+function Town:RefreshMini(win)
+  local m = win.townMini
+  if not m then return end
+  local cd = safe(TCF.CD, TCF)
+  local d = db()
+  if not cd or not d then return end
+  local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[d.class]
+  m.lvlText:SetText(cd.level)
+  m.nameText:SetText((UnitName and UnitName("player")) or "Your cat")
+  local hex = cl and string.format("%02x%02x%02x", floor(cl.color[1] * 255), floor(cl.color[2] * 255), floor(cl.color[3] * 255)) or "ffffff"
+  m.subText:SetText(string.format("Level %d  |cff%s%s|r", cd.level, hex, cl and cl.name or ""))
+  local look = safe(TCF.GetAppearance, TCF)
+  if m.cat and look and m.look ~= look then m.look = look; safe(m.cat.ApplyAppearance, m.cat, look) end
+  local w = max(tonumber(m.nameText.GetStringWidth and m.nameText:GetStringWidth()) or 80, tonumber(m.subText.GetStringWidth and m.subText:GetStringWidth()) or 80)
+  m:SetWidth(46 + w)
+  local achB = win.tabButtons and win.TAB_ACH and win.tabButtons[win.TAB_ACH]
+  if achB then achB:ClearAllPoints(); achB:SetPoint("LEFT", m, "RIGHT", 14, 0) end
+end
+
+function Town:StyleHeader(win)
+  if not win.townHead then return end
+  local compact = win:IsCompact()
+  local P = win.parts or {}
+  win.townBack:SetShown(not compact)
+  if win.townMini then win.townMini:SetShown(compact) end
+  if P.title then P.title:Hide() end
+  if P.ver then P.ver:Hide() end
+  if compact then
+    win.townHead:Hide()
+    -- the Achievements and Settings icons and the header's extra buttons come back (hidden in the full window)
+    for i, b in pairs(win.parts.iconTabs or {}) do local tb = win.tabButtons and win.tabButtons[i]; if tb then tb:Show() end end
+    for _, e in ipairs(win.headerExtras or {}) do if e.frame and e.frame.__townHid then e.frame.__townHid = nil; e.frame:Show() end end
+    -- the gold frames round the fold and layout buttons need a little more room between them
+    local pane, lay = win.paneButton, win.layoutButton
+    if pane and lay then
+      lay:ClearAllPoints(); lay:SetPoint("LEFT", pane, "RIGHT", 14, 0)
+      if P.compBtn then P.compBtn:ClearAllPoints(); P.compBtn:SetPoint("LEFT", lay, "RIGHT", 12, 0) end
+    end
+    self:RefreshMini(win)
+    return
+  end
+  -- (the Adventure tab's views, Abilities and Expeditions, are buttons on its own switch row: they stay)
+  for _, b in ipairs(win.tabButtons or {}) do if not b.folded then b:Hide() end end
+  if win.compIcon then win.compIcon:Hide() end
+  for _, e in ipairs(win.headerExtras or {}) do
+    if e.frame and e.frame:IsShown() then e.frame.__townHid = true; e.frame:Hide() end
+  end
+  local pane, lay = win.paneButton, win.layoutButton
+  if lay and P.close then lay:ClearAllPoints(); lay:SetPoint("RIGHT", P.close, "LEFT", -14, 0) end
+  if pane and lay then pane:ClearAllPoints(); pane:SetPoint("RIGHT", lay, "LEFT", -12, 0) end
+  local head = win.townHead
+  local name = win.tabNames and win.tabNames[win.PageIndex and win:PageIndex() or win.tab]
+  local wide = win.IsWideView and win:IsWideView()
+  local TB = TCF.TownBattle
+  local battle = TB and TB.root and TB.root.IsVisible and TB.root:IsVisible()
+  local h = HEAD[name]
+  local show = h and not wide and not battle
+  head:SetShown(show and true or false)
+  if show then
+    head:ClearAllPoints(); head:SetPoint("TOPLEFT", win, "TOPLEFT", 16 + (win.layoutPaneW or 0), -46)
+    if head.tabName ~= name then
+      head.tabName = name
+      head.icon:SetTexture(TCF.Icon(h[1])); head.text:SetText(h[2])
+    end
+  end
 end
 
 ---------------------------------------------------------------- the window in the town look
@@ -758,9 +974,9 @@ function S:WindowFrame(win)
     end
     if st.SetClipsChildren then st:SetClipsChildren(true) end
   end
-  -- the XP bar and the round (compact) tab buttons
-  for _, f in ipairs({ win:GetChildren() }) do end
   Town:Build(win)
+  Town:BuildHeader(win)
+  Town:BuildMini(win)
 
   -- the window sits in the homestead (full and narrow); compact stands alone
   local place = win.PlaceTopLeft
@@ -789,6 +1005,7 @@ function S:WindowFrame(win)
   local onLayout = win.OnLayout
   function win:OnLayout(mode)
     if onLayout then onLayout(self, mode) end
+    Town:StyleHeader(self)
     local compact = mode == "compact"
     if Town.hub then
       Town.hub:SetScale(self:GetScale() or 1)
@@ -799,8 +1016,6 @@ function S:WindowFrame(win)
     if P.coins then P.coins:SetShown(compact) end
     if P.bagBtn then P.bagBtn:SetShown(compact) end
     if P.bagLabel then P.bagLabel:SetShown(false) end
-    if P.title then P.title:SetShown(compact) end
-    if P.ver then P.ver:SetShown(compact) end
     if self.townPlaque then self.townPlaque:SetShown(not compact) end
     Town:SyncDim()
   end
@@ -816,6 +1031,14 @@ function S:WindowFrame(win)
     local name = self.tabNames and self.tabNames[self.PageIndex and self:PageIndex() or self.tab]
     if self.townPlaque then self.townPlaque.text:SetText(TAB_TITLE[name] or name or "") end
     S:Apply(self)
+    Town:StyleHeader(self)
+    Town:SyncDim()
+  end
+  local refresh = win.Refresh
+  function win:Refresh(...)
+    local a, b = refresh(self, ...)
+    Town:StyleHeader(self)
+    return a, b
   end
   if win.ApplyLayout then win:ApplyLayout() end
 end

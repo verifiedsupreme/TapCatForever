@@ -22,7 +22,7 @@ local CAT_X, CAT_Y = 104, GROUND + 1
 TB.W, TB.H, TB.GROUND, TB.K = W, H, GROUND, CAT_K
 TB.LOG_H = 62
 TB.GAP_X, TB.GAP_Y = 10, -100
-TB.STATUS_W = 296
+TB.STATUS_W = 350
 
 local function own(k) return S.own[k] end
 local function tex(parent, layer, file, sub)
@@ -512,7 +512,7 @@ function TB.Finish(page, win)
     page.advStatusW = TB.STATUS_W
     page.advStatus:ClearAllPoints(); page.advStatus:SetPoint("RIGHT", P.prevStage, "LEFT", -14, 0)
     page.advStatus:SetWidth(TB.STATUS_W); page.advStatus:SetHeight(STRIP - 10)
-    page.advStatus:SetFontObject(own("Small")); page.advStatus:SetJustifyH("RIGHT")
+    page.advStatus:SetFontObject(own("Small")); page.advStatus:SetJustifyH("LEFT")
     if page.advStatus.SetMaxLines then page.advStatus:SetMaxLines(3) end
   end
   if page.advStopFarm then

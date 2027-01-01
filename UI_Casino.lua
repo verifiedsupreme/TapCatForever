@@ -1062,6 +1062,10 @@ TCF.UI.Builders.casino = function(page, win)
   sign:EnableMouse(true)
   cv.sign = sign   -- the window's compact layout moves and scales the sign with the table (UI_Window.lua)
   local plate = tex(sign, "sign", 300, 56, "ARTWORK"); plate:SetPoint("CENTER", 0, -1); plate:SetTexCoord(0, 1, 0.1, 1)
+  if TCF:IsSkin("town") then
+    -- (looks: the Town Hub) the sign as a gilded plaque, in the window's gold and navy
+    plate:SetTexture(TCF:Skin().art .. "ui_banner"); plate:SetTexCoord(0, 1, 0, 1); plate:SetSize(312, 62)
+  end
   -- (1.9.3) the title a little higher, and under it the switch between the two sections (in place of "Just for
   -- fun"), like the Adventure tab's switch row: two buttons 18 high, the lit one is the section shown
   local sTitle = U.Text(sign, "GameFontNormalLarge", "TapCat Casino"); sTitle:SetTextColor(1, 0.85, 0.3)
