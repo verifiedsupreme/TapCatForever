@@ -137,6 +137,7 @@ local DEFAULTS = {
     partyCats = true,   -- (1.6.7) the row of party members' cats beside yours (Party.lua)
     partySide = "right", -- (1.7.5) which side of your cat the party cats stand on; the companion takes the other
     tapFaces = true,    -- (1.6.8) the cat's face changes as you tap faster
+    skin = "classic",   -- (looks) the window's look (Skin.lua): "classic" or another look's key
     minimap = { angle = 215, hide = false },
   },
 }
@@ -2296,6 +2297,9 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   local ui = TCF.db.ui
   if cmd == "" or cmd == "open" or cmd == "config" then
     TCF:ToggleWindow()
+  elseif cmd == "skin" then
+    -- (looks) /tcf skin <key> or /tcf skin classic: the window's look, after a reload
+    TCF:SetSkin(arg ~= "" and arg or "classic")
   elseif cmd == "show" then ui.shown = true; TCF.hud:ApplySettings()
   elseif cmd == "hide" then ui.shown = false; TCF.hud:ApplySettings()
   elseif cmd == "toggle" then ui.shown = not ui.shown; TCF.hud:ApplySettings()

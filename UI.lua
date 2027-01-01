@@ -18,7 +18,9 @@ local BACKDROP_DIALOG = {
 local function Panel(parent, w, h, alpha)
   local f = CreateFrame("Frame", nil, parent, BT)
   if w then f:SetSize(w, h) end
-  if f.SetBackdrop then
+  local S = TCF:Skin()
+  if S.StylePanel then S:StylePanel(f, alpha)   -- (looks: Skin.lua) another look's panel
+  elseif f.SetBackdrop then
     f:SetBackdrop(BACKDROP_PANEL)
     f:SetBackdropColor(0.06, 0.05, 0.09, alpha or 0.85)
     f:SetBackdropBorderColor(0.45, 0.40, 0.55, 1)
@@ -27,14 +29,22 @@ local function Panel(parent, w, h, alpha)
 end
 
 local function Text(parent, font, txt, justify)
-  local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+  local fs = parent:CreateFontString(nil, "OVERLAY", TCF:SkinFont(font or "GameFontHighlight"))
   if txt then fs:SetText(txt) end
   if justify then fs:SetJustifyH(justify) end
   return fs
 end
 
 local function Button(parent, txt, w, h, onClick)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local S = TCF:Skin()
+  local b
+  if S.StyleButton then
+    -- (looks: Skin.lua) another look's button: no template, the look's own art and fonts
+    b = CreateFrame("Button", nil, parent)
+    S:StyleButton(b)
+  else
+    b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  end
   b:SetSize(w or 100, h or 22)
   b:SetText(txt)
   b:SetScript("OnClick", onClick)
@@ -59,7 +69,7 @@ function TCF.UI.FitTitleLine(fs, plain)
   if fs.small then small = w > room * 10 / 12 else small = w > room end
   if small ~= (fs.small or false) and fs.SetFontObject then
     fs.small = small
-    fs:SetFontObject(small and "GameFontHighlightSmall" or "GameFontHighlight")
+    fs:SetFontObject(TCF:SkinFont(small and "GameFontHighlightSmall" or "GameFontHighlight"))
   end
   return small
 end
@@ -461,7 +471,8 @@ end
 function TCF.UI.GearButton(parent, size)
   local b = CreateFrame("Button", nil, parent, BT)
   b:SetSize(size, size)
-  if b.SetBackdrop then b:SetBackdrop(BACKDROP_PANEL) end
+  local S = TCF:Skin()
+  if b.SetBackdrop then b:SetBackdrop(S.backdrops and S.backdrops.slot or BACKDROP_PANEL) end
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 4, -4); b.icon:SetPoint("BOTTOMRIGHT", -4, 4)
   b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   b.count = Text(b, "NumberFontNormalSmall", nil, "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -772,6 +783,7 @@ end
 
 function TCF:CreateWindow()
   local W, H = 920, 620
+  local S = self:ResetSkin()   -- (looks: Skin.lua) the look is read again right before the window is built
   local win = CreateFrame("Frame", "TapCatForeverWindow", UIParent, BT)
   win:SetSize(W, H); win:SetPoint("CENTER")
   win:SetFrameStrata("HIGH"); win:SetToplevel(true)
@@ -1902,11 +1914,13 @@ function TCF:CreateWindow()
                 compBtn = compBtn, left = left, right = right, pages = pages, iconTabs = ICON_TABS,
                 stage = stage, previewClear = clearPv }   -- (1.9.2) where the cat is (win:CatSpot, UI_Window.lua)
   if TCF.UI.SetupWindowLayout then TCF.UI.SetupWindowLayout(win) end
+  if S.WindowFrame then S:WindowFrame(win) end   -- (looks) another look's frame, header and home screen
   win:SetScript("OnShow", function(s)
     s:Refresh(); if s.ShowPurrHint then s:ShowPurrHint() end
     if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end
   end)
   SelectTab(TAB_ADVENTURE)
+  if S.Apply then S:Apply(win) end
 end
 
 ---------------------------------------------------------------- class icons

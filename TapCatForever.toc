@@ -116,6 +116,9 @@ Dungeons.lua
 RealBosses.lua
 RealDungeons.lua
 BossEffects.lua
+Skin.lua
+SkinTown.lua
+SkinTownArt.lua
 UI.lua
 UI_ModelFit.lua
 ChestReel.lua
@@ -205,6 +208,7 @@ UI_Leaderboard.lua
 UI_Referrals.lua
 UI_Casino.lua
 UI_Window.lua
+UI_Town.lua
 UI_Titles.lua
 Compendium.lua
 AdventureSources.lua
