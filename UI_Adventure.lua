@@ -483,6 +483,8 @@ TCF.UI.Builders.adventure = function(page, win)
     bar:SetSize(w, 10); bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); bar:SetStatusBarColor(r, g, b)
     local bg = bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.7)
     bar.text = Text(bar, "GameFontHighlightSmall"); bar.text:SetPoint("CENTER", 0, 0)
+    local S = TCF.SkinOn and TCF.SkinOn()   -- the window's look (Skin.lua)
+    if S and S.Bar then S.Bar(bar) end
     return bar
   end
   local catBar = Bar(scene, 120, 0.2, 0.85, 0.25); catBar:SetPoint("BOTTOM", catHolder, "TOP", 0, 2)
@@ -535,6 +537,10 @@ TCF.UI.Builders.adventure = function(page, win)
     slots[i] = f
   end
   debugSlots = slots
+  do
+    local S = TCF.SkinOn and TCF.SkinOn()   -- the window's look (Skin.lua): a frame for the fight and its models
+    if S and S.AdventureScene then S.AdventureScene(scene, slots, catHolder) end
+  end
 
   -- spell effects and floating numbers play above the models (child frames of the
   -- scene draw over the scene's own font strings, so they need their own raised layer)
@@ -551,6 +557,8 @@ TCF.UI.Builders.adventure = function(page, win)
     end
     fs:SetFontObject(big and "GameFontNormalHuge" or "GameFontNormalLarge")
     fs:SetText(txt); fs:SetTextColor(r, g, b); fs:Show()
+    local S = TCF.SkinOn and TCF.SkinOn()   -- the window's look (Skin.lua): its own font, colour and height
+    if S and S.Float then y = S.Float(fs, big, y, r, g, b) or y end
     fs.active, fs.age, fs.x, fs.y = true, 0, x + random(-12, 12), y
   end
 
@@ -635,6 +643,8 @@ TCF.UI.Builders.adventure = function(page, win)
       GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local S = TCF.SkinOn and TCF.SkinOn()
+    if S and S.AbilityButton then S.AbilityButton(b) end
     abtns[i] = b
     return b
   end

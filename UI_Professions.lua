@@ -20,6 +20,8 @@ local function Bar(parent, w, h, r, g, b)
   bar:SetSize(w, h); bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); bar:SetStatusBarColor(r, g, b)
   local bg = bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.6)
   bar.text = TCF.UI.Text(bar, "GameFontHighlightSmall"); bar.text:SetPoint("CENTER")
+  local S = TCF.SkinOn and TCF.SkinOn()   -- the window's look (Skin.lua)
+  if S and S.Bar then S.Bar(bar) end
   return bar
 end
 
@@ -359,6 +361,10 @@ TCF.UI.Builders.professions = function(page, win)
     r.count = Text(r.cover, "NumberFontNormal", nil, "RIGHT"); r.count:SetPoint("BOTTOMRIGHT", -4, 4)
     r.sel = r.cover:CreateTexture(nil, "OVERLAY"); r.sel:SetPoint("TOPLEFT", -4, 4); r.sel:SetPoint("BOTTOMRIGHT", 4, -4)
     r.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); r.sel:SetBlendMode("ADD"); r.sel:Hide()
+    do
+      local S = TCF.SkinOn and TCF.SkinOn()   -- the window's look (Skin.lua): a showcase frame for the creature
+      if S and S.ModelBox then S.ModelBox(r.box, r.cover) end
+    end
     -- clicked over and over: the box shows with Shift, or by itself on a spot that's locked or not
     -- bought yet (nobody clicks those over and over)
     U.QuietTip(r.box, function(tt)

@@ -137,6 +137,7 @@ local DEFAULTS = {
     partyCats = true,   -- (1.6.7) the row of party members' cats beside yours (Party.lua)
     partySide = "right", -- (1.7.5) which side of your cat the party cats stand on; the companion takes the other
     tapFaces = true,    -- (1.6.8) the cat's face changes as you tap faster
+    skin = "classic",   -- the window's look (Skin.lua): "classic" is the window as it always was
     minimap = { angle = 215, hide = false },
   },
 }
@@ -2336,6 +2337,13 @@ SlashCmdList.TAPCATFOREVER = function(msg)
     local n, total = TCF:CountOwned()
     TCF:Chat(string.format("Level %d (%s), %s lifetime taps, %s TapCoins, %s/%s cosmetics.",
       TCF:CD().level, TCF:GetTitle(), TCF.Commas(TCF.db.taps), TCF.Commas(TCF.db.coins), TCF.Commas(n), TCF.Commas(total)))
+  elseif cmd == "skin" or cmd == "look" then
+    -- the window's look (Skin.lua): /tcf skin obsidian, /tcf skin classic
+    if arg ~= "" and TCF.SKINS and TCF.SKINS[arg] then
+      if (ui.skin or "classic") == arg then TCF:Chat("That look is already on.") else TCF:SetSkin(arg) end
+    else
+      TCF:Chat("Window looks: " .. table.concat(TCF.SKIN_ORDER or { "classic" }, ", ") .. ". Type /tcf skin <name>.")
+    end
   elseif cmd == "log" or cmd == "notices" then
     -- (1.9.1) the last notices, for anything that went by too fast on screen
     TCF:ChatNoticeLog()

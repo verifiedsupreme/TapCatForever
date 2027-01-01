@@ -238,6 +238,8 @@ local function RoundButton(parent, size, icon)
     elseif self.hover then self.glow:SetAlpha(0.45); self.glow:Show()
     else self.glow:Hide() end
   end
+  local S = TCF.SkinOn and TCF.SkinOn()   -- the window's look (Skin.lua)
+  if S and S.RoundButton then S.RoundButton(b, size) end
   return b
 end
 
@@ -639,6 +641,8 @@ local function SetupLayout(win)
   end
 
   ------------------------------------------------ placing things
+  -- a look with a sidebar (Skin.lua navW) moves the columns right by its width (not in compact)
+  local navX = 0
   -- the Casino's placement, for any view that covers the window (the Casino, the takeovers)
   local function placeTakeover(cv, mode)
     if not cv then return end
@@ -656,8 +660,8 @@ local function SetupLayout(win)
       if sign then sign:SetPoint("TOPLEFT", win, "TOPLEFT", C.X / k, -top / k) end
     else
       cv:SetScale(1)
-      cv:SetPoint("TOPLEFT", win, "TOPLEFT", 16, -106)
-      if sign then sign:SetPoint("TOPLEFT", win, "TOPLEFT", 16, -46) end
+      cv:SetPoint("TOPLEFT", win, "TOPLEFT", 16 + navX, -106)
+      if sign then sign:SetPoint("TOPLEFT", win, "TOPLEFT", 16 + navX, -46) end
     end
     if cv.OnPlaced then cv:OnPlaced(mode, mode == "compact" and C.CW / CASINO_W or 1) end
   end
@@ -677,7 +681,9 @@ local function SetupLayout(win)
     if compact then CompactGeom(menu) end
     if not menu then self.menuOpen = nil end
     local paneW = (mode == "full") and TCF.WIN_PANE_W or 0
-    local w, h = W - TCF.WIN_PANE_W + paneW, H
+    local skin = TCF.SkinOn and TCF.SkinOn()
+    navX = (not compact and skin and skin.navW) or 0
+    local w, h = W - TCF.WIN_PANE_W + paneW + navX, H
     if compact then w, h = C.W, C.H end
     -- keep the top-left corner where it is, or with keepRight the right column (tabs and pages)
     local x, y = self:ScreenTopLeft()
@@ -713,7 +719,7 @@ local function SetupLayout(win)
       left:SetPoint("TOPLEFT", self, "TOPLEFT", (C.X + (C.CW - LEFT_W * C.S) / 2) / C.S, C.PAGE_Y / C.S)
     else
       left:SetScale(1)
-      left:SetPoint("TOPLEFT", self, "TOPLEFT", 16, -46)
+      left:SetPoint("TOPLEFT", self, "TOPLEFT", 16 + navX, -46)
     end
     left:SetShown((mode == "full" and self:PaneShown()) or charView and true or false)
     -- the pages
@@ -723,7 +729,7 @@ local function SetupLayout(win)
       right:SetPoint("TOPLEFT", self, "TOPLEFT", C.X / C.S, C.PAGE_Y / C.S)
     else
       right:SetScale(1)
-      right:SetPoint("TOPLEFT", self, "TOPLEFT", RIGHT_X + paneW, RIGHT_Y)
+      right:SetPoint("TOPLEFT", self, "TOPLEFT", RIGHT_X + paneW + navX, RIGHT_Y)
     end
     right:SetShown(not charView)
     placeCasino(mode)
@@ -821,6 +827,7 @@ local function SetupLayout(win)
     pane.icon:SetDesaturated(off); pane.arrow:SetShown(not off)
     if compact then self:RefreshCompact() end
     if left:IsShown() then tryOn:Hide() end
+    if skin and skin.OnLayout then skin.OnLayout(self, mode) end
     TCF:FitNewsStrip()
     if self.OnLayout then self:OnLayout(mode) end
     if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end   -- (1.9.2) off the cat

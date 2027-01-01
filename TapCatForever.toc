@@ -213,3 +213,5 @@ NewsData.lua
 News.lua
 Discord.lua
 WelcomeBack.lua
+Skin.lua
+Skin_obsidian.lua

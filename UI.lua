@@ -15,6 +15,9 @@ local BACKDROP_DIALOG = {
   tile = true, tileSize = 32, edgeSize = 32, insets = { left = 11, right = 12, top = 12, bottom = 11 },
 }
 
+-- the window's look when it is not the classic one (Skin.lua; nil for classic, so nothing below changes)
+local function SK() return TCF.SkinOn and TCF.SkinOn() end
+
 local function Panel(parent, w, h, alpha)
   local f = CreateFrame("Frame", nil, parent, BT)
   if w then f:SetSize(w, h) end
@@ -23,17 +26,23 @@ local function Panel(parent, w, h, alpha)
     f:SetBackdropColor(0.06, 0.05, 0.09, alpha or 0.85)
     f:SetBackdropBorderColor(0.45, 0.40, 0.55, 1)
   end
+  local S = SK()
+  if S and S.Panel then S.Panel(f, alpha) end
   return f
 end
 
 local function Text(parent, font, txt, justify)
-  local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+  local S = SK()
+  local fs = parent:CreateFontString(nil, "OVERLAY", S and TCF.SkinFont(font or "GameFontHighlight") or font or "GameFontHighlight")
+  if S and S.FontString then S.FontString(fs) end
   if txt then fs:SetText(txt) end
   if justify then fs:SetJustifyH(justify) end
   return fs
 end
 
 local function Button(parent, txt, w, h, onClick)
+  local S = SK()
+  if S and S.Button then return S.Button(parent, txt, w, h, onClick) end
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w or 100, h or 22)
   b:SetText(txt)
@@ -477,6 +486,8 @@ function TCF.UI.GearButton(parent, size)
       if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.35, 0.32, 0.42, 1); self:SetBackdropColor(0.05, 0.05, 0.08, 0.8) end
     end
   end
+  local S = SK()
+  if S and S.GearButton then S.GearButton(b) end
   return b
 end
 
@@ -1593,6 +1604,7 @@ function TCF:CreateWindow()
       if red then line:SetColorTexture(0.85, 0.25, 0.25, 0.55) else line:SetColorTexture(0.85, 0.68, 0.25, 0.45) end
       line:SetSize(w, 1)
       Place(line, x, y + 15, w, 1, "line", txt)
+      local S = SK(); if S and S.Heading then S.Heading(h, line, red) end
       return y + 21
     end
     local stTitle = Text(st, "GameFontNormalLarge", "Settings", "LEFT")
@@ -1608,6 +1620,26 @@ function TCF:CreateWindow()
         tt:AddLine("Chat with other players, share your cats and see what's coming next. Shows the link to copy, and a thank you for joining: 3 Heroic Caches, once.", 1, 1, 1, true)
       end)
       win.discordButton = db
+    end
+    -- the window's look (Skin.lua): a button for each look beside the title, the one in use lit. Switching
+    -- reloads the interface, so the window is built again in the new look.
+    if TCF.SKIN_ORDER and #TCF.SKIN_ORDER > 1 then
+      local x = 224
+      win.skinButtons = {}
+      for _, key in ipairs(TCF.SKIN_ORDER) do
+        local S = TCF.SKINS[key]
+        local w = S.buttonW or 62
+        local b = Button(st, S.name or key, w, 20, function() TCF:PlaySound("click"); TCF:SetSkin(key) end)
+        Place(b, x, 10, w, 20, "button", S.name or key)
+        if key == TCF:Skin().key then b:LockHighlight() end
+        Tip(b, function(tt)
+          tt:AddLine("Window look: " .. (S.name or key), 1, 0.82, 0)
+          if S.tip then tt:AddLine(S.tip, 1, 1, 1, true) end
+          if key ~= TCF:Skin().key then tt:AddLine("Switching reloads your interface.", 0.8, 0.8, 0.8, true) end
+        end)
+        win.skinButtons[key] = b
+        x = x + w + 4
+      end
     end
 
     local checks = {}
@@ -1900,7 +1932,8 @@ function TCF:CreateWindow()
   -- window size, character pane and compact layout (UI_Window.lua)
   win.parts = { W = W, H = H, title = title, ver = ver, close = close, coins = coins, bagBtn = bagBtn, bagLabel = bagLabel,
                 compBtn = compBtn, left = left, right = right, pages = pages, iconTabs = ICON_TABS,
-                stage = stage, previewClear = clearPv }   -- (1.9.2) where the cat is (win:CatSpot, UI_Window.lua)
+                stage = stage, previewClear = clearPv, xpBar = xp, statLines = statLines, className = className,
+                level = lvl, classButtons = classBtns, dollButtons = dollBtns, tabNames = tabNames }   -- (1.9.2) where the cat is (win:CatSpot, UI_Window.lua)
   if TCF.UI.SetupWindowLayout then TCF.UI.SetupWindowLayout(win) end
   win:SetScript("OnShow", function(s)
     s:Refresh(); if s.ShowPurrHint then s:ShowPurrHint() end
