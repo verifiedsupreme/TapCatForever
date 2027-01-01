@@ -182,6 +182,7 @@ UI_Adventure.lua
 UI_AdventureInfo.lua
 UI_Satchel.lua
 UI_BossPrep.lua
+UI_TownBattle.lua
 UI_DungeonBanner.lua
 UI_Abilities.lua
 UI_Provisions.lua

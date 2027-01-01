@@ -58,6 +58,10 @@ local FIT_SHRINK = {
 }
 -- the fight panel (UI units, before the window's own scale) and where the enemy slots stand in it
 local PANEL_W, PANEL_H, SLOT_Y = 532, 250, 8
+-- the enemy slots' sizes and spacing (a trash slot, a boss slot, the step between trash slots, the right-most
+-- slot's distance from the panel's right edge). The Town Hub look's big battle stage (UI_TownBattle.lua) sets
+-- its own when the page is built; these are the classic panel's.
+local GEO = { trashW = 110, trashH = 140, bossW = 170, bossH = 200, step = 106, trashX = -30, bossX = -70 }
 local CLASSIC_ROOM = 1.5 -- the old PlayerModel's frame is this much bigger than it used to be, its camera as much further back
 
 -- Where enemy i of a pack of n stands, the room its model has, and its scene. Positions are from the
@@ -65,8 +69,8 @@ local CLASSIC_ROOM = 1.5 -- the old PlayerModel's frame is this much bigger than
 -- (the camera looks level from there) and reaches past every edge of the panel, so no enemy is ever
 -- cut off by its own scene: big bosses, wide models, animations and the shake all stay inside it.
 local function slotGeometry(n, i, boss)
-  local w, h = boss and 170 or 110, boss and 200 or 140
-  local baseX = boss and -70 or (-30 - (n - i) * 106)
+  local w, h = boss and GEO.bossW or GEO.trashW, boss and GEO.bossH or GEO.trashH
+  local baseX = boss and GEO.bossX or (GEO.trashX - (n - i) * GEO.step)
   local cx, gy = PANEL_W + baseX - w / 2, SLOT_Y + FIT.GROUND
   return {
     w = w, h = h, baseX = baseX, cx = cx, gy = gy,
@@ -441,6 +445,9 @@ end
 TCF.UI.Builders.adventure = function(page, win)
   local U = TCF.UI
   local Text, Button, Tip, Panel = U.Text, U.Button, U.Tip, U.Panel
+  -- (look test) the Town Hub look's side-view battle: a big stage over the whole window (UI_TownBattle.lua)
+  local TB = TCF:IsSkin("town") and TCF.TownBattle or nil
+  if TB then PANEL_W, PANEL_H, SLOT_Y = TB.Geometry(GEO, FIT) end
 
   -- (1.9.2) the page sits under the Adventure tab's switch row (Fight, Abilities, Expeditions; UI.lua), 19
   -- lower than the other pages: the header and fight panel sit 6 higher and the rows under the ability bar
@@ -463,7 +470,9 @@ TCF.UI.Builders.adventure = function(page, win)
   Tip(nextTier, function(tt) tt:AddLine("Next zone", 1, 0.82, 0); tt:AddLine("Unlocks when you've beaten every stage of this zone, including its final boss. You can go even if your cat is under-levelled. With Auto-advance on, your cat moves on by itself 2 levels before the zone's level (raids: at level 60).", 1, 1, 1, true) end)
 
   -- scene
-  local scene = Panel(page, PANEL_W, PANEL_H, 1); scene:SetPoint("TOP", 0, -44)
+  local scene
+  if TB then scene = TB.Stage(page, win)
+  else scene = Panel(page, PANEL_W, PANEL_H, 1); scene:SetPoint("TOP", 0, -44) end
   -- the panel's own (visible) edge is the only place an enemy model can be cut: each enemy's
   -- invisible scene reaches past it, and the fit keeps the model and its animations inside it
   scene:SetClipsChildren(true)
@@ -493,6 +502,13 @@ TCF.UI.Builders.adventure = function(page, win)
   -- frame, as the enemies' models do: they never lift the cat off the enemies' ground.
   local catDX, catDY = 0, 0
   advCat.onLook = function(c)
+    if TB then
+      -- the big stage: the cat stands where the battle puts it, drawn bigger (its effects follow, AdventureFX CatAt)
+      local k
+      catDX, catDY, k = TB.CatPlace(catHolder, catBar, c)
+      if TCF.advFx then TCF.advFx:CatAt(catDX, catDY, k) end
+      return
+    end
     local sT, sL, _, sB = c:Overflow(false, true)
     sT = math.ceil(sT)
     local x, y = math.max(30, 4 + math.ceil(sL)), math.max(10, 4 + math.ceil(sB))
@@ -531,6 +547,7 @@ TCF.UI.Builders.adventure = function(page, win)
     f.bar = Bar(top, 96, 0.85, 0.15, 0.15); f.bar:SetPoint("TOP", 0, 8)
     f.name = Text(top, "GameFontNormalSmall"); f.name:SetPoint("BOTTOM", f.bar, "TOP", 0, 2); f.name:SetWidth(130)
     f.shake, f.fade, f.anim = 0, 0, 0
+    if TB then TB.Slot(f, i) end
     f:Hide()
     slots[i] = f
   end
@@ -543,6 +560,7 @@ TCF.UI.Builders.adventure = function(page, win)
 
   local floats = {}
   local function FloatText(txt, x, y, r, g, b, big)
+    if TB then return TB.Float(txt, x, y, r, g, b, big) end
     local fs
     for _, f in ipairs(floats) do if not f.active then fs = f; break end end
     if not fs then
@@ -559,7 +577,7 @@ TCF.UI.Builders.adventure = function(page, win)
   -- log and status line under the panel
   local GAP_W, GAP_H = 296, 34
   local gapBar = CreateFrame("Frame", nil, scene)
-  gapBar:SetPoint("TOPLEFT", 4, -4); gapBar:SetSize(GAP_W, GAP_H)
+  gapBar:SetPoint("TOPLEFT", TB and TB.GAP_X or 4, TB and TB.GAP_Y or -4); gapBar:SetSize(GAP_W, GAP_H)
   if gapBar.SetFrameLevel then gapBar:SetFrameLevel((scene:GetFrameLevel() or 1) + 25) end
   local gapBg = gapBar:CreateTexture(nil, "BACKGROUND"); gapBg:SetAllPoints(); gapBg:SetColorTexture(0, 0, 0, 0.55)
   local gapText = Text(gapBar, "GameFontNormalSmall"); gapText:SetPoint("CENTER", 0, 0); gapText:SetWidth(GAP_W - 10)
@@ -597,6 +615,7 @@ TCF.UI.Builders.adventure = function(page, win)
   local PAGE_H = 494 - (win.viewTop or 0)
   local LOG_TOP, STATUS_BOTTOM, STATUS_H = 380, 6, 28
   local LOG_H = PAGE_H - LOG_TOP - STATUS_BOTTOM - STATUS_H - 4
+  if TB then LOG_H = TB.LOG_H end
   local logText = Text(page, "GameFontHighlightSmall", nil, "LEFT"); logText:SetPoint("TOPLEFT", 18, -LOG_TOP)
   logText:SetWidth(524); logText:SetSpacing(3); logText:SetJustifyV("TOP")
   logText:SetHeight(LOG_H)
@@ -635,6 +654,7 @@ TCF.UI.Builders.adventure = function(page, win)
       GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    if TB then TB.AbilityButton(b) end
     abtns[i] = b
     return b
   end
@@ -645,11 +665,12 @@ TCF.UI.Builders.adventure = function(page, win)
       if a.rank > 0 and a.kind ~= "passive" and a.kind ~= "ward" then list[#list + 1] = a end
     end
     for i, b in ipairs(abtns) do b:Hide(); b.a = nil end
-    local w = #list * 34 - 4
+    local step = TB and TB.AbilityStep(abar, #list) or 34
+    local w = #list * step - 4
     for i, a in ipairs(list) do
       local b = abtns[i] or abilityButton(i)
       b.a = a; b.icon:SetTexture(TCF.Icon(a.icon))
-      b:ClearAllPoints(); b:SetPoint("LEFT", abar, "CENTER", -w / 2 + (i - 1) * 34, 0)
+      b:ClearAllPoints(); b:SetPoint("LEFT", abar, "CENTER", -w / 2 + (i - 1) * step, 0)
       b:Show()
     end
     abar.class, abar.count = class, #list
@@ -659,7 +680,8 @@ TCF.UI.Builders.adventure = function(page, win)
     for _, b in ipairs(abtns) do
       if b:IsShown() and b.a then
         local left = run and run.cds and run.cds[b.a.key] and (run.cds[b.a.key] - run.t) or 0
-        if left > 0 and b.a.cd > 0 then
+        if TB then TB.AbilityCooldown(b, left, b.a.cd)
+        elseif left > 0 and b.a.cd > 0 then
           b.cover:SetHeight(max(1, 30 * min(1, left / b.a.cd))); b.cover:Show()
           b.cd:SetText(left >= 10 and floor(left) or string.format("%.1f", left))
           b.icon:SetDesaturated(true)
@@ -678,14 +700,14 @@ TCF.UI.Builders.adventure = function(page, win)
     -- a just-killed enemy still gets the killing blow; long-faded corpses are skipped
     if f and f:IsShown() and f.mob and (f.mob.alive or not f.gone) then
       -- aim at the fitted model's chest; the old fixed spot for the fallback model
-      return 532 + f.baseX - (f.slotW or 110) / 2 + (f.fitDX or 0), f.fitH and (8 + FIT.GROUND + f.fitH * 0.55) or 80
+      return PANEL_W + f.baseX - (f.slotW or 110) / 2 + (f.fitDX or 0), f.fitH and (SLOT_Y + FIT.GROUND + f.fitH * 0.55) or (TB and TB.ChestY(f) or 80)
     end
   end
   local FX = TCF.AdvFX.New(fxLayer, scene, {
     slotPos = slotPos,
     slotFrame = function(i) return slots[i] end,
     float = function(txt, x, y, r, g, b, big) FloatText(txt, x, y, r, g, b, big) end,
-    shake = function(i, t) local f = slots[i]; if f then f.shake = max(f.shake or 0, t) end end,
+    shake = function(i, t) local f = slots[i]; if f then f.shake = max(f.shake or 0, t) end; if TB then TB.Hit(f, t) end end,
     anim = function(i, id, t)
       local f = slots[i]
       if not (f and f:IsShown() and f.mob and f.mob.alive) then return end
@@ -729,6 +751,7 @@ TCF.UI.Builders.adventure = function(page, win)
         f:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", f.baseX, SLOT_Y)
         f.name:SetText(m.boss and ("|cffff8000" .. m.name .. "|r") or m.name)
         f.bar:SetWidth(boss and 150 or 96)
+        if TB then TB.SlotFor(f, m, boss) end
         f.fade, f.gone = 0, false
         f:SetAlpha(1)
         f:Show()
@@ -833,6 +856,7 @@ TCF.UI.Builders.adventure = function(page, win)
     -- between packs the slots stay up so the last enemy can play its death fade;
     -- the next "spawn" lays them out again. Only clear them once the cat stops.
     if run and not run.pack and (not active or away) then layoutSlots(nil) end
+    if TB then TB.Refresh(page) end
   end
 
   local refreshT = 0
@@ -849,7 +873,7 @@ TCF.UI.Builders.adventure = function(page, win)
       local kind, amt, idx = ev[1], ev[2], ev[3]
       local f = idx and slots[idx]
       -- over the model's middle (it may have slid left to stay inside the panel)
-      local fx = f and f:IsShown() and (532 + f.baseX - (f.slotW or 110) / 2 + (f.fitDX or 0)) or 400
+      local fx = f and f:IsShown() and (PANEL_W + f.baseX - (f.slotW or 110) / 2 + (f.fitDX or 0)) or 400
       if kind == "spawn" then
         layoutSlots(run.pack); refresh()
         FX:Spawn(run.class)
@@ -861,6 +885,7 @@ TCF.UI.Builders.adventure = function(page, win)
       elseif kind == "hit" or kind == "crit" or kind == "dot" then
         if kind ~= "dot" then advCat:Tap() end
         if f then f.shake = 0.2 end
+        if TB and kind ~= "dot" then TB.Hit(f, kind == "crit" and 0.3 or 0.2) end
         if kind == "crit" then FloatText(short(amt), fx, 150, 1, 0.82, 0.1, true)
         elseif kind == "hit" then FloatText(short(amt), fx, 140, 1, 1, 1)
         elseif amt >= 1 and random() < 0.25 then FloatText(short(amt * 4), fx, 120, 0.9, 0.8, 0.3) end
@@ -908,7 +933,7 @@ TCF.UI.Builders.adventure = function(page, win)
         f.bar.text:SetText(short(max(0, m.hp)))
         f.shake = max(0, f.shake - e)
         f:ClearAllPoints()
-        f:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", f.baseX + (f.shake > 0 and random(-4, 4) or 0), SLOT_Y)
+        f:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", f.baseX + (f.shake > 0 and random(-4, 4) * (TB and 1.5 or 1) or 0), SLOT_Y)
         if f.fade > 0 then
           f.fade = max(0, f.fade - e); f:SetAlpha(min(1, f.fade * 1.5))
           if f.fade == 0 then f.gone = true end -- faded out: AoE effects skip it now
@@ -952,5 +977,11 @@ TCF.UI.Builders.adventure = function(page, win)
     if refreshT > 1 then refreshT = 0; refresh() end
   end)
 
+  -- (look test) the parts the Town Hub look's battle lays out again (UI_TownBattle.lua)
+  page.adv = { scene = scene, art = art, fallbackSky = fallbackSky, shade = shade, zoneText = zoneText, zoneSub = zoneSub,
+    prevTier = prevTier, nextTier = nextTier, tierLabel = tierLabel, stats = stats, autoCB = autoCB, autoText = autoText,
+    retreat = retreat, nextStage = nextStage, prevStage = prevStage, logText = logText, help = help, abar = abar,
+    abilityText = abilityText, catHolder = catHolder, catBar = catBar, advCat = advCat, slots = slots, fxLayer = fxLayer,
+    startPanel = startPanel, startText = startText, startBtn = startBtn, awayText = awayText, gapBar = gapBar }
   return function() refresh() end
 end

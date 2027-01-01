@@ -132,7 +132,7 @@ TCF.UI.Builders.adventure = function(page, win)
       badge.text:SetText(txt)
       badge:ClearAllPoints()
       local gap = page.advGapBar
-      badge:SetPoint("TOPLEFT", 4, (gap and gap:IsShown()) and -42 or -4)
+      badge:SetPoint("TOPLEFT", page.advThreatX or 4, (page.advThreatY or 0) + ((gap and gap:IsShown()) and -42 or -4))   -- (look test: the Town Hub battle moves it)
       badge:Show()
     end
     if toggle then

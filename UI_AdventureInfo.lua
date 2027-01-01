@@ -257,7 +257,7 @@ TCF.UI.Builders.adventure = function(page, win)
     TCF:AdvFarmCheckAuto()   -- Auto-advance turned on: farming ends now, not after the next pack
     local farming = adv.farm ~= nil
     status:SetText(TCF:AdvStatusText())
-    status:SetWidth(farming and 420 or 524)
+    status:SetWidth((page.advStatusW or 524) - (farming and 104 or 0))   -- (look test: the Town Hub battle's own width)
     stopFarm:SetShown(farming)
     if loot:IsShown() and loot.tier then loot:Refresh() end
     -- the guide opens by itself the first time the Adventure page is seen (once per account)
