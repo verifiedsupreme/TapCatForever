@@ -96,12 +96,25 @@ function S:Init()
   font("NavHead", "Inter-Bold.otf", 8.5, { 0.36, 0.62, 0.61 })
   font("Logo", "Inter-Bold.otf", 16, W)
   font("LogoSub", "Inter-SemiBold.otf", 8, A)
-  font("Title", "Inter-SemiBold.otf", 18, W, nil, true)
+  font("Title", "Inter-Bold.otf", 20, W, nil, true)
   font("Subtitle", "Inter-Regular.otf", 10.5, T2)
   font("Badge", "Inter-Bold.otf", 9, A)
   font("Coins", "Inter-SemiBold.otf", 14, W)
-  font("Float", "Inter-ExtraBold.otf", 19, W, "OUTLINE")
-  font("FloatBig", "Inter-ExtraBold.otf", 28, W, "THICKOUTLINE")
+  font("Float", "Inter-ExtraBold.otf", 26, W, "OUTLINE")
+  font("FloatBig", "Inter-ExtraBold.otf", 40, W, "THICKOUTLINE")
+  -- the header's resource chips, the stat tiles, the sidebar's player card and the fight's HUD
+  font("Chip", "Inter-SemiBold.otf", 12.5, W)
+  font("ChipSmall", "Inter-Bold.otf", 10.5, W)
+  font("TileLabel", "Inter-Bold.otf", 7.5, T3)
+  font("TileValue", "Inter-Bold.otf", 13.5, W)
+  font("KeyText", "Inter-Regular.otf", 9.5, T3)
+  font("ValText", "Inter-SemiBold.otf", 9.5, { 0.86, 0.88, 0.91 })
+  font("CardName", "Inter-SemiBold.otf", 11.5, W)
+  font("CardSub", "Inter-Regular.otf", 9, T2)
+  font("Level", "Inter-Bold.otf", 12.5, W)
+  font("Hud", "Inter-Bold.otf", 10, W)
+  font("ClassName", "Inter-Bold.otf", 15, W, nil, true)
+  font("HudSmall", "Inter-SemiBold.otf", 9, { 0.80, 0.95, 0.94 })
 end
 -- button fonts for the game font a page asks a button for
 local BTN_FONT = {
@@ -171,6 +184,8 @@ local function mapBorder(r, g, b, a)
     -- white (a common item's border): a quiet light grey
     return 0.44, 0.47, 0.52, a
   end
+  -- the game's bright gold (a finished achievement, a highlighted box): a deeper, quieter gold
+  if r and r > 0.85 and g >= 0.6 and g <= 0.9 and b < 0.35 then return 0.62, 0.50, 0.22, a end
   return r, g, b, a
 end
 local function mapBg(r, g, b, a)
@@ -256,6 +271,9 @@ end
 function S.FontString(s)
   if s.__obsFS then return end
   s.__obsFS = true
+  -- Inter sits tighter line to line than the game's font: a little air between wrapped lines (a page that sets
+  -- its own spacing later keeps it)
+  if s.SetSpacing and s.GetSpacing and (s:GetSpacing() or 0) == 0 then s:SetSpacing(1.5) end
   local set = s.SetFontObject
   s.SetFontObject = function(self, f) return set(self, TCF.SkinFont(f)) end
 end
@@ -292,6 +310,10 @@ local function paintButton(b)
   b:SetBackdropColor(bg[1], bg[2], bg[3], 1)
   b:SetBackdropBorderColor(br[1], br[2], br[3], ba)
   b.__obsSet = nil
+  if b.__obsChev then
+    local v = not enabled and 0.32 or (b.__obsOver or b.__obsSel) and 1 or 0.72
+    b.__obsChev:SetVertexColor(v, v + 0.02, v + 0.05, 1)
+  end
   local under = b.under or b.__obsUnder
   if b.under then b.under:SetColorTexture(A[1], A[2], A[3], 0.95) end
   if b.__obsUnder then b.__obsUnder:SetShown(b.__obsSel and enabled and not b.under and true or false) end
@@ -364,6 +386,22 @@ local function skinButton(b)
     local r = setText(self, t, ...)
     local p = isPrimary(t) and true or nil
     if p ~= self.__obsPrimary then self.__obsPrimary = p; self.__obsFontNow = nil; paintButton(self) end
+    -- a lone "<" or ">" (a pager, a stage step) is drawn as a line chevron; the text stays the button's own
+    local pl = type(t) == "string" and t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s+", ""):gsub("%s+$", "") or ""
+    local chev = (pl == "<" and "chev_l") or (pl == ">" and "chev_r") or nil
+    if chev or self.__obsChev then
+      if not self.__obsChev then
+        self.__obsChev = self:CreateTexture(nil, "OVERLAY", nil, 3)
+        self.__obsChev:SetPoint("CENTER", 0, 0)
+      end
+      local sz = min(14, max(9, (self:GetHeight() or 18) - 6))
+      self.__obsChev:SetSize(sz, sz)
+      if chev then self.__obsChev:SetTexture(ART .. chev) end
+      self.__obsChev:SetShown(chev and true or false)
+      local f = self.GetFontString and self:GetFontString()
+      if f and f.SetAlpha then f:SetAlpha(chev and 0 or 1) end
+      paintButton(self)
+    end
     return r
   end
   hoverable(b, function(self, on) self.__obsOver = on or nil; paintButton(self) end, true)
@@ -408,6 +446,15 @@ function S.GearButton(b)
   end
 end
 
+-- the game's stock bar colours brought into the palette: its pure green (health, progress) a cleaner green, its blue
+-- (skill) the accent, its red the look's red. Any other colour (a quality, a Faire colour) stays as it is.
+local function barColour(r, g, b)
+  if not r then return r, g, b end
+  if g > 0.55 and r < 0.45 and b < 0.45 then return 0.30, 0.82, 0.50 end
+  if b > 0.55 and r < 0.35 and g < 0.6 then return A[1], A[2], A[3] end
+  if r > 0.7 and g < 0.35 and b < 0.35 then return C.hp[1], C.hp[2], C.hp[3] end
+  return r, g, b
+end
 function S.Bar(bar)
   if bar.__obsBar then return end
   bar.__obsBar = true
@@ -415,7 +462,18 @@ function S.Bar(bar)
   if t and t.SetTexture then
     local r, g, b, a = bar:GetStatusBarColor()
     t:SetTexture(ART .. "bar")
-    if r then t:SetVertexColor(r, g, b, a or 1) end
+    if r then
+      local r2, g2, b2 = barColour(r, g, b)
+      if bar.SetStatusBarColor then bar:SetStatusBarColor(r2, g2, b2, a or 1) end
+      t:SetVertexColor(r2, g2, b2, a or 1)
+    end
+  end
+  if bar.SetStatusBarColor then
+    local set = bar.SetStatusBarColor
+    bar.SetStatusBarColor = function(self, r, g, b, a)
+      local r2, g2, b2 = barColour(r, g, b)
+      return set(self, r2, g2, b2, a)
+    end
   end
   -- its dark track and a 1 px outline
   for _, reg in ipairs({ bar:GetRegions() }) do
@@ -434,10 +492,12 @@ local function styleCheck(cb)
   if cb.__obsChk then return end
   cb.__obsChk = true
   local w, h = cb:GetWidth() or 24, cb:GetHeight() or 24
-  local tw = max(20, min(30, w + 2)); local th = floor(tw * 0.56 + 0.5)
+  -- the switch fills the box's own width and no more: a page may cover the box with a panel that starts at its
+  -- edge, or put a label right after it
+  local tw = max(18, min(30, w - 3)); local th = floor(tw * 0.56 + 0.5)
   local function place(t)
     if not t then return end
-    t:ClearAllPoints(); t:SetSize(tw, th); t:SetPoint("RIGHT", cb, "RIGHT", -4, 0)
+    t:ClearAllPoints(); t:SetSize(tw, th); t:SetPoint("LEFT", cb, "LEFT", 0, 0)
   end
   cb:SetNormalTexture(ART .. "toggle_off"); place(cb:GetNormalTexture())
   cb:SetPushedTexture(ART .. "toggle_off"); place(cb:GetPushedTexture())
@@ -515,7 +575,28 @@ function S.ModelBox(box, cover)
   end
 end
 
+-- the fight's ability bar on a framed plate (the buttons stay where the page puts them, centred under the fight)
 function S.AbilityButton(b)
+  local bar = b.GetParent and b:GetParent()
+  if bar and not bar.__obsPlate and BT then
+    local plate = CreateFrame("Frame", nil, bar, BT)
+    plate:SetPoint("CENTER", bar, "CENTER", 0, 0); plate:SetSize(60, 36)
+    setBD(plate, { 0.035, 0.04, 0.05 }, C.border, 0.96)
+    accentLine(plate, 6, 0.7, 1)
+    local shine = tex(plate, "BACKGROUND", 3, "vfade"); shine:SetPoint("TOPLEFT", 1, -1); shine:SetPoint("BOTTOMRIGHT", -1, 1)
+    shine:SetTexCoord(0, 1, 1, 0); shine:SetVertexColor(A[1], A[2], A[3], 0.07)
+    level(plate, bar, 0)
+    if plate.SetFrameLevel and bar.GetFrameLevel then pcall(plate.SetFrameLevel, plate, max(0, (bar:GetFrameLevel() or 1))) end
+    bar.__obsPlate = plate
+    plate:SetScript("OnUpdate", function(self)
+      local n = bar.count or 0
+      if self.n ~= n then
+        self.n = n
+        self:SetShown(n > 0)
+        self:SetWidth(max(40, n * 34 - 4 + 14))
+      end
+    end)
+  end
   if BT then
     local o = CreateFrame("Frame", nil, b, BT)
     o:SetPoint("TOPLEFT", -1, 1); o:SetPoint("BOTTOMRIGHT", 1, -1)
@@ -582,6 +663,20 @@ function S.Walk(root)
             if r2 then f:SetBackdropBorderColor(r2, g2, b2, a2) end
           end
         end
+      end
+      -- the Cat family invite strip (UI_Referrals.lua): the accent in place of its gold
+      local ibox = rawget(f, "box")
+      if type(ibox) == "table" and rawget(f, "go") and rawget(f, "x") and rawget(f, "text") and ibox.SetBackdropColor and not ibox.__obsInv then
+        ibox.__obsInv = true
+        ibox.__obsSet = true
+        if ibox.SetBackdrop then ibox:SetBackdrop(BD); ibox.__obsBD = true end
+        ibox:SetBackdropColor(0.055, 0.105, 0.11, 0.96); ibox:SetBackdropBorderColor(0.15, 0.40, 0.39, 1)
+        ibox.__obsSet = nil
+        local st = solid(ibox, "ARTWORK", 1, A, 0.9); st:SetPoint("TOPLEFT", 1, -1); st:SetPoint("BOTTOMLEFT", 1, 1); st:SetWidth(2)
+        local x = rawget(f, "x")
+        if x.label then x.label:SetAlpha(0) end
+        local xi = x:CreateTexture(nil, "ARTWORK"); xi:SetTexture(ART .. "close"); xi:SetPoint("CENTER"); xi:SetSize(14, 14)
+        xi:SetVertexColor(0.62, 0.66, 0.72, 1)
       end
       -- a quality band along a card's top (the Shop's wares): white ones in a quiet grey
       local band = rawget(f, "band")
@@ -716,6 +811,7 @@ local function buildSidebar(win)
   -- Achievements, Settings and the Compendium at the foot
   local foot = H - 14 - 3 * 30
   local div = solid(nav, "BORDER", 1, C.border, 0.8); div:SetPoint("TOPLEFT", 16, -(foot - 8)); div:SetPoint("TOPRIGHT", -16, -(foot - 8)); div:SetHeight(1)
+  win.obsNavDiv = div
   local fy = -foot
   for _, n in ipairs({ "Achievements", "Settings" }) do
     local i = idx[n]
@@ -813,9 +909,51 @@ local function headerText(win)
       sub = "Slots, Blackjack and Solitaire."
     end
   end
+  if name == "Quests" and win.faireOn then
+    name = "Darkmoon Faire"; sub = "Sayge's Table, the Ticket Booth and your Album."
+  end
   local tk = win.Takeover and win:Takeover()
   if tk and tk.title then name = tk.title end
   return name, sub
+end
+
+-- a header button (the Treasure Bag, the Faire's tickets) as a chip: the icon on the left, its count beside it in
+-- plain type, the chip as wide as its count needs; its "something waits" glow a soft accent light round the chip
+local CHIP_H = 30
+local function styleChip(b, count)
+  if not b or b.__obsChip then return end
+  b.__obsChip = true
+  local ic = b.icon
+  if not ic then
+    for _, r in ipairs({ b:GetRegions() }) do if r.GetDrawLayer and r:GetDrawLayer() == "ARTWORK" and r.GetObjectType and r:GetObjectType() == "Texture" then ic = r; break end end
+  end
+  if not count then
+    for _, r in ipairs({ b:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "FontString" then count = r; break end end
+  end
+  b.__obsFrame = texBox(b, function(t) t:SetAllPoints() end, C.well, C.border)
+  if ic then ic:ClearAllPoints(); ic:SetPoint("LEFT", 5, 0); ic:SetSize(20, 20); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+  local function fit(self)
+    local w = 5 + 20 + 7
+    local t = count and count:GetText()
+    if t and t ~= "" then w = w + max(8, floor((count:GetStringWidth() or 0) + 0.5)) + 10 else w = 5 + 20 + 5 end
+    b:SetSize(w, CHIP_H)
+  end
+  if count then
+    count:SetFontObject(F.Chip); count:SetTextColor(C.text[1], C.text[2], C.text[3])
+    count:ClearAllPoints(); count:SetPoint("LEFT", b, "LEFT", 5 + 20 + 7, 0); count:SetJustifyH("LEFT")
+    local set = count.SetText
+    count.SetText = function(self, t, ...) local r = set(self, t, ...); fit(); return r end
+  end
+  fit()
+  if b.glow then
+    b.glow:SetTexture(ART .. "glow"); b.glow:SetVertexColor(A[1], A[2], A[3], 0.55)
+    b.glow:ClearAllPoints(); b.glow:SetPoint("TOPLEFT", -14, 12); b.glow:SetPoint("BOTTOMRIGHT", 14, -12)
+    if b.glow.SetBlendMode then b.glow:SetBlendMode("ADD") end
+  end
+  local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetTexture(ART .. "white"); hl:SetPoint("TOPLEFT", 1, -1); hl:SetPoint("BOTTOMRIGHT", -1, 1)
+  hl:SetVertexColor(1, 1, 1, 0.06); if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+  b:SetHighlightTexture(hl)
+  hoverable(b, function(self, on) if self.__obsFrame then self.__obsFrame:SetBorder(on and C.borderHi or C.border) end end, true)
 end
 
 local function buildHeader(win)
@@ -841,21 +979,17 @@ local function buildHeader(win)
   local tg = tex(top, "BACKGROUND", 0, "vfade"); tg:SetAllPoints(); tg:SetVertexColor(0.09, 0.105, 0.125, 0.9); tg:SetTexCoord(0, 1, 1, 0)
   win.obsTop = top
   -- the TapCoins in a pill, the Treasure Bag in a square, the close button as a thin cross
+  -- the currencies as one row of chips, all 30 high: [icon value]. The TapCoins' pill sits round its text.
   if P.coins then
     P.coins:SetFontObject(F.Coins)
     win.obsCoinPill = texBox(win, function(t)
-      t:SetPoint("TOPLEFT", P.coins, "TOPLEFT", -10, 7); t:SetPoint("BOTTOMRIGHT", P.coins, "BOTTOMRIGHT", 10, -7)
+      t:SetPoint("LEFT", P.coins, "LEFT", -9, 0); t:SetPoint("RIGHT", P.coins, "RIGHT", 11, 0); t:SetHeight(CHIP_H)
     end, C.well, C.border)
   end
-  if P.bagBtn then
-    local b = P.bagBtn
-    texBox(b, function(t) t:SetPoint("TOPLEFT", -3, 3); t:SetPoint("BOTTOMRIGHT", 3, -3) end, C.well, C.border)
-    if b.glow then b.glow:SetTexture(ART .. "glow"); b.glow:SetVertexColor(A[1], A[2], A[3], 0.9); b.glow:SetSize(64, 64) end
-    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetTexture(ART .. "white"); hl:SetAllPoints(); hl:SetVertexColor(1, 1, 1, 0.1)
-    if hl.SetBlendMode then hl:SetBlendMode("ADD") end
-    b:SetHighlightTexture(hl)
-  end
-  if P.bagLabel then P.bagLabel:SetFontObject(F.Subtitle); P.bagLabel:SetTextColor(C.text2[1], C.text2[2], C.text2[3]) end
+  if P.bagBtn then styleChip(P.bagBtn) end
+  if win.faireButton then styleChip(win.faireButton, win.faireButton.count) end
+  -- the Treasure Bag's label goes: the chip's icon and its tooltip say what it is
+  if P.bagLabel then P.bagLabel:SetAlpha(0) end
   if P.close then
     local c = P.close
     c:SetSize(26, 26)
@@ -868,6 +1002,126 @@ local function buildHeader(win)
   -- the old title and version: the logo took their place
   if P.title then P.title:SetAlpha(0) end
   if P.ver then P.ver:SetAlpha(0) end
+end
+
+-- the character's numbers: the stat text the window writes (UI.lua's statLines) read back into a row of stat tiles
+-- on the character card and the player card in the sidebar. Nothing new is worked out: if the text ever reads
+-- differently, the plain text shows as before.
+local function readStats(t)
+  t = tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  local v = {}
+  v.power = t:match("Power ([%d,]+)")
+  v.dps = t:match("DPS ([%d,]+)")
+  v.hp = t:match("Health ([%d,]+)")
+  v.armor = t:match("Armor ([%d,]+)")
+  v.crit = t:match("Crit ([%d%.]+%%)")
+  v.ilvl = t:match("Item level ([%d,]+)")
+  v.gear = t:match("Gear owned: ([%d,]+)")
+  v.cosm = t:match("Cosmetics: ([%d,]+ / [%d,]+)")
+  v.taps = t:match("Lifetime taps: ([%d,]+)")
+  v.earned = t:match("TapCoins earned: ([%d,]+)")
+  local st, best = t:match("Daily streak: ([%d,]+) %(best ([%d,]+)%)")
+  v.streak = st and (st .. "  (best " .. best .. ")")
+  if not (v.power and v.dps and v.hp and v.armor and v.crit and v.ilvl) then return nil end
+  return v
+end
+
+local TILES = { { "power", "POWER" }, { "dps", "DPS" }, { "hp", "HEALTH" }, { "armor", "ARMOR" }, { "crit", "CRIT" }, { "ilvl", "ITEM LEVEL" } }
+local ROWS = { { "gear", "Gear owned" }, { "cosm", "Cosmetics" }, { "taps", "Lifetime taps" }, { "earned", "TapCoins earned" }, { "streak", "Daily streak" } }
+local function buildStatTiles(win)
+  local P = win.parts
+  local left, lines = P.left, P.statLines
+  if not (left and lines) then return end
+  local box = CreateFrame("Frame", nil, left)
+  box:SetPoint("TOPLEFT", left, "TOPLEFT", 12, -402); box:SetSize(292, 136)
+  level(box, left, 2)
+  local TW, TH, GAP = 94, 36, 5
+  box.tiles = {}
+  for i, d in ipairs(TILES) do
+    local col, row = (i - 1) % 3, floor((i - 1) / 3)
+    local t = CreateFrame("Frame", nil, box)
+    t:SetSize(TW, TH); t:SetPoint("TOPLEFT", col * (TW + GAP), -row * (TH + GAP))
+    texBox(t, function(x) x:SetAllPoints() end, C.well, C.border)
+    t.label = fs(t, "TileLabel", d[2], "LEFT"); t.label:SetPoint("TOPLEFT", 8, -6)
+    t.value = fs(t, "TileValue", "", "LEFT"); t.value:SetPoint("BOTTOMLEFT", 8, 5)
+    if i == 1 then
+      -- Power, the number the game ranks cats by: gold, with a gold line along the tile's top
+      t.value:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+      local l = solid(t, "ARTWORK", 3, C.gold, 0.8); l:SetPoint("TOPLEFT", 1, -1); l:SetPoint("TOPRIGHT", -1, -1); l:SetHeight(1)
+    end
+    box.tiles[d[1]] = t
+  end
+  -- the account's numbers: two columns of quiet rows under the tiles
+  box.rows = {}
+  local y0 = -(2 * TH + GAP + 10)
+  for i, d in ipairs(ROWS) do
+    local col, row = (i - 1) % 2, floor((i - 1) / 2)
+    local w = 143
+    local k = fs(box, "KeyText", d[2], "LEFT"); k:SetPoint("TOPLEFT", col * (w + 6), y0 - row * 16)
+    local v = fs(box, "ValText", "", "RIGHT"); v:SetPoint("TOPRIGHT", box, "TOPLEFT", col * (w + 6) + w, y0 - row * 16)
+    box.rows[d[1]] = v
+  end
+  win.obsStats = box
+  local set = lines.SetText
+  lines.SetText = function(self, txt, ...)
+    local r = set(self, txt, ...)
+    local v = readStats(txt)
+    box:SetShown(v and true or false)
+    self:SetAlpha(v and 0 or 1)
+    if v then
+      for k, t in pairs(box.tiles) do t.value:SetText(v[k] or "") end
+      for k, t in pairs(box.rows) do t:SetText(v[k] or "") end
+      win.obsPower = v.power
+      if win.obsCardPaint then win.obsCardPaint() end
+    end
+    return r
+  end
+end
+
+-- the sidebar's player card, in the space under the page list: the cat's level in a ring, its class and title,
+-- its XP and its Power. A click opens Gear.
+local function buildPlayerCard(win)
+  local nav = win.obsNav
+  if not (nav and win.obsNavDiv) then return end
+  local c = CreateFrame("Button", nil, nav)
+  c:SetPoint("BOTTOMLEFT", win.obsNavDiv, "TOPLEFT", -6, 12); c:SetPoint("BOTTOMRIGHT", win.obsNavDiv, "TOPRIGHT", 6, 12)
+  c:SetHeight(82)
+  c.frame = texBox(c, function(t) t:SetAllPoints() end, C.card, C.border)
+  local glow = tex(c, "BACKGROUND", 3, "hfade"); glow:SetPoint("TOPLEFT", 1, -1); glow:SetPoint("BOTTOMRIGHT", -1, 1)
+  glow:SetVertexColor(A[1], A[2], A[3], 0.06)
+  local ringGlow = tex(c, "ARTWORK", 0, "glow"); ringGlow:SetSize(50, 50); ringGlow:SetPoint("CENTER", c, "TOPLEFT", 27, -26)
+  ringGlow:SetVertexColor(A[1], A[2], A[3], 0.28)
+  local disc = tex(c, "ARTWORK", 1, "disc"); disc:SetSize(34, 34); disc:SetPoint("CENTER", c, "TOPLEFT", 27, -26)
+  disc:SetVertexColor(C.well[1], C.well[2], C.well[3], 1)
+  local ring = tex(c, "ARTWORK", 2, "ring"); ring:SetAllPoints(disc); ring:SetVertexColor(A[1], A[2], A[3], 1)
+  c.lvl = fs(c, "Level", "", "CENTER"); c.lvl:SetPoint("CENTER", disc, "CENTER", 0, 0)
+  c.name = fs(c, "CardName", "", "LEFT"); c.name:SetPoint("TOPLEFT", 52, -12); c.name:SetPoint("RIGHT", -8, 0)
+  c.sub = fs(c, "CardSub", "", "LEFT"); c.sub:SetPoint("TOPLEFT", 52, -28); c.sub:SetPoint("RIGHT", -8, 0)
+  if c.sub.SetWordWrap then c.sub:SetWordWrap(false) end
+  local track = solid(c, "ARTWORK", 1, { 0.03, 0.035, 0.045 }, 1); track:SetPoint("TOPLEFT", 10, -50); track:SetPoint("TOPRIGHT", -10, -50); track:SetHeight(4)
+  c.xp = tex(c, "ARTWORK", 2, "bar"); c.xp:SetPoint("TOPLEFT", track, "TOPLEFT"); c.xp:SetHeight(4); c.xp:SetVertexColor(A[1], A[2], A[3], 1)
+  c.pl = fs(c, "TileLabel", "POWER", "LEFT"); c.pl:SetPoint("BOTTOMLEFT", 10, 10)
+  c.pv = fs(c, "ValText", "", "RIGHT"); c.pv:SetPoint("BOTTOMRIGHT", -10, 9); c.pv:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+  local trackW = NAV_W - 20 - 20 + 12 - 20
+  function win.obsCardPaint()
+    local ok, cd = pcall(TCF.CD, TCF)
+    if not ok or not cd then return end
+    local cl = TCF.CLASS_BY_KEY and TCF.db and TCF.CLASS_BY_KEY[TCF.db.class]
+    c.lvl:SetText(cd.level or "")
+    c.name:SetText(cl and cl.name or "")
+    if cl and cl.color then c.name:SetTextColor(cl.color[1], cl.color[2], cl.color[3]) end
+    local okT, title = pcall(TCF.GetTitle, TCF)
+    c.sub:SetText(okT and title or "")
+    local need = TCF.XPForLevel and TCF.XPForLevel(cd.level) or 0
+    local k = (TCF.IsMaxLevel and TCF:IsMaxLevel()) and 1 or (need > 0 and min(1, (cd.xp or 0) / need) or 0)
+    local w = max(1, (track:GetWidth() or trackW) * k)
+    c.xp:SetWidth(w); c.xp:SetShown(k > 0)
+    c.pv:SetText(win.obsPower or "")
+  end
+  c:SetScript("OnClick", function() if win.TAB_GEAR then win:ClickTab(win.TAB_GEAR); TCF:PlaySound("click") end end)
+  hoverable(c, function(self, on) self.frame:SetBorder(on and C.borderHi or C.border) end, true)
+  win.obsPlayerCard = c
+  win.obsCardPaint()
 end
 
 local function styleStage(win)
@@ -894,7 +1148,7 @@ local function styleStage(win)
   end
   -- the XP bar in the accent
   if P.xpBar then S.Bar(P.xpBar); P.xpBar:SetStatusBarColor(A[1] * 0.9, A[2] * 0.9, A[3] * 0.9) end
-  if P.className then P.className:SetFontObject(F.Title) end
+  if P.className then P.className:SetFontObject(F.ClassName) end
   if win.compactStrip and win.compactStrip.xp then S.Bar(win.compactStrip.xp); win.compactStrip.xp:SetStatusBarColor(A[1] * 0.9, A[2] * 0.9, A[3] * 0.9) end
 end
 
@@ -943,12 +1197,40 @@ function S.Sync(win)
     local name, sub = headerText(win)
     card.title:SetText(name); card.sub:SetText(sub)
   end
+  if win.obsCardPaint then win.obsCardPaint() end
+  S.CasinoHeader(win)
+  S.ChessRim()
+end
+
+-- the chess board's wooden rim (baked into its picture) under a slate frame with an accent line inside it; the
+-- squares and pieces stay as they are
+function S.ChessRim()
+  local V = TCF.chessView
+  local bf = V and V.bf
+  if not bf or bf.__obsRim then return end
+  bf.__obsRim = true
+  local R = 12
+  local c = { 0.075, 0.085, 0.10 }
+  for _, p in ipairs({ { "TOPLEFT", "TOPRIGHT", "h", 0 }, { "BOTTOMLEFT", "BOTTOMRIGHT", "h", 0 }, { "TOPLEFT", "BOTTOMLEFT", "v", 0 }, { "TOPRIGHT", "BOTTOMRIGHT", "v", 0 } }) do
+    local t = solid(bf, "BACKGROUND", 3, c, 1)
+    t:SetPoint(p[1]); t:SetPoint(p[2])
+    if p[3] == "h" then t:SetHeight(R) else t:SetWidth(R) end
+  end
+  texBox(bf, function(t) t:SetAllPoints() end, c, C.borderHi, 0, "BACKGROUND")
+  local inner = CreateFrame("Frame", nil, bf)
+  inner:SetPoint("TOPLEFT", R - 1, -(R - 1)); inner:SetPoint("BOTTOMRIGHT", -(R - 1), R - 1)
+  for _, p in ipairs({ { "TOPLEFT", "TOPRIGHT", "h" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "h" }, { "TOPLEFT", "BOTTOMLEFT", "v" }, { "TOPRIGHT", "BOTTOMRIGHT", "v" } }) do
+    local l = solid(bf, "BACKGROUND", 4, A, 0.55)
+    l:SetPoint(p[1], inner, p[1]); l:SetPoint(p[2], inner, p[2])
+    if p[3] == "h" then l:SetHeight(1) else l:SetWidth(1) end
+  end
 end
 
 function S.OnLayout(win, mode)
   if not win.obsNav then return end
   local P = win.parts
   local compact = mode == "compact"
+  win.__obsMode = mode
   win.obsNav:SetShown(not compact)
   if win.obsTop then win.obsTop:ClearAllPoints(); win.obsTop:SetPoint("TOPLEFT", compact and 0 or NAV_W, 0); win.obsTop:SetPoint("TOPRIGHT", 0, 0); win.obsTop:SetHeight(compact and 76 or TOP_H) end
   if win.obsCard then win.obsCard:SetShown(not compact) end
@@ -961,19 +1243,31 @@ function S.OnLayout(win, mode)
   local setB = win.tabButtons and win.TAB_SETTINGS and win.tabButtons[win.TAB_SETTINGS]
   if achB then achB:SetShown(compact) end
   if setB then setB:SetShown(compact) end
-  if win.compIcon then win.compIcon:SetShown(false) end
+  if win.compIcon then win.compIcon:SetShown(compact) end
   local L = win.obsLogo
+  -- the currencies, right to left from the close cross: TapCoins, the Treasure Bag, the Faire's tickets (the same
+  -- row in both layouts: compact puts its icon buttons on a second row)
+  local rowY = compact and -25 or -24
+  if P.coins then P.coins:ClearAllPoints(); P.coins:SetPoint("RIGHT", win, "TOPRIGHT", compact and -50 or -56, rowY) end
+  if P.bagBtn and P.coins then P.bagBtn:ClearAllPoints(); P.bagBtn:SetPoint("RIGHT", P.coins, "LEFT", -17, 0) end
+  local fb = win.faireButton
+  if fb and fb.__obsChip and P.bagBtn then fb:ClearAllPoints(); fb:SetPoint("RIGHT", P.bagBtn, "LEFT", -8, 0) end
   if compact then
-    if L then L:ClearAllPoints(); L:SetPoint("TOPLEFT", 14, -10) end
-    if achB and L then achB:ClearAllPoints(); achB:SetPoint("LEFT", L, "LEFT", 146, 0) end
-    if setB and achB then setB:ClearAllPoints(); setB:SetPoint("LEFT", achB, "RIGHT", 6, 0) end
+    if L then L:ClearAllPoints(); L:SetPoint("TOPLEFT", 14, -6) end
+    -- the second row: [character][layout][Compendium][Tabs] on the left, Achievements and Settings on the right
+    local y2 = -46
+    if win.paneButton then win.paneButton:ClearAllPoints(); win.paneButton:SetPoint("TOPLEFT", win, "TOPLEFT", 14, y2) end
+    if win.layoutButton and win.paneButton then win.layoutButton:ClearAllPoints(); win.layoutButton:SetPoint("LEFT", win.paneButton, "RIGHT", 6, 0) end
+    if P.compBtn then P.compBtn:Hide() end
+    if win.compIcon and win.layoutButton then win.compIcon:ClearAllPoints(); win.compIcon:SetPoint("LEFT", win.layoutButton, "RIGHT", 6, 0) end
+    if win.compactMenuToggle and win.compIcon then win.compactMenuToggle:ClearAllPoints(); win.compactMenuToggle:SetPoint("LEFT", win.compIcon, "RIGHT", 10, 0) end
+    if setB then setB:ClearAllPoints(); setB:SetPoint("RIGHT", win, "TOPRIGHT", -14, y2 - 14) end
+    if achB and setB then achB:ClearAllPoints(); achB:SetPoint("RIGHT", setB, "LEFT", -6, 0) end
   else
     if L then L:ClearAllPoints(); L:SetPoint("TOPLEFT", 14, -12) end
     -- the header row: [character column] [compact window], then any buttons other parts added
     if win.paneButton then win.paneButton:ClearAllPoints(); win.paneButton:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 16, -9) end
     if win.layoutButton and win.paneButton then win.layoutButton:ClearAllPoints(); win.layoutButton:SetPoint("LEFT", win.paneButton, "RIGHT", 6, 0) end
-    if P.coins then P.coins:ClearAllPoints(); P.coins:SetPoint("TOPRIGHT", win, "TOPRIGHT", -56, -16) end
-    if P.bagBtn and P.coins then P.bagBtn:ClearAllPoints(); P.bagBtn:SetPoint("RIGHT", P.coins, "LEFT", -24, 0) end
   end
   if win.layoutButton and win.layoutButton.icon then
     win.layoutButton.icon:SetTexture(ART .. (compact and "ic_wide" or "ic_phone"))
@@ -992,7 +1286,8 @@ function S.OnLayout(win, mode)
 end
 
 function S.CasinoSign(sign, parts)
-  accentLine(sign, 3, 0.9, 1)
+  S.casinoSign = { sign = sign, parts = parts }
+  sign.__obsAcc = accentLine(sign, 3, 0.9, 1)
   if parts.plate then parts.plate:Hide() end
   for _, b in ipairs(parts.bulbs or {}) do b:Hide() end
   if parts.title then
@@ -1000,9 +1295,94 @@ function S.CasinoSign(sign, parts)
   end
   local glow = tex(sign, "BACKGROUND", 3, "glow"); glow:SetPoint("CENTER", 0, 14); glow:SetSize(260, 70)
   glow:SetVertexColor(A[1], A[2], A[3], 0.16)
+  sign.__obsGlow = glow
+end
+
+-- the Casino in the full window: one header card across the whole width (the title says Casino or Party Games),
+-- the Casino / Party Games switch at its right as a segmented pair, in place of the sign's own box and title
+function S.CasinoHeader(win)
+  local card, cs = win.obsCard, S.casinoSign
+  if not card then return end
+  local on = cs and win.tab == win.TAB_CASINO and win.__obsMode ~= "compact" and not (win.Takeover and win:Takeover()) and true or false
+  local P = win.parts
+  if on == card.__obsWide then
+    if not on then return end
+  end
+  card.__obsWide = on
+  card:ClearAllPoints()
+  if on then
+    -- over the character column (the Casino covers it) and under the Casino's table (the window + 60)
+    card:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 16, -46); card:SetPoint("BOTTOMRIGHT", P.right, "BOTTOMRIGHT", 0, 0)
+    level(card, win, 58)
+    card.__obsSet = true; card:SetBackdropColor(C.card[1], C.card[2], C.card[3], 1); card.__obsSet = nil
+  else
+    card:SetPoint("TOPLEFT", P.right, "TOPLEFT", 0, 60); card:SetPoint("BOTTOMRIGHT", P.right, "BOTTOMRIGHT", 0, 0)
+    level(card, P.right, 0)
+    card.__obsSet = true; card:SetBackdropColor(C.card[1], C.card[2], C.card[3], 0.96); card.__obsSet = nil
+  end
+  card.sub:SetWidth(on and 470 or 528)
+  if not cs then return end
+  local sign, parts = cs.sign, cs.parts
+  if sign.SetBackdropColor then
+    sign.__obsSet = true
+    if on then sign:SetBackdropColor(0, 0, 0, 0); sign:SetBackdropBorderColor(0, 0, 0, 0)
+    else sign:SetBackdropColor(C.card[1], C.card[2], C.card[3], 1); sign:SetBackdropBorderColor(C.border[1], C.border[2], C.border[3], 1) end
+    sign.__obsSet = nil
+  end
+  if sign.__obsAcc then sign.__obsAcc:SetShown(not on) end
+  if sign.__obsGlow then sign.__obsGlow:SetShown(not on) end
+  if parts.title then parts.title:SetAlpha(on and 0 or 1) end
+  if on then
+    sign:ClearAllPoints(); sign:SetPoint("TOPRIGHT", card, "TOPRIGHT", 23, 16)
+  end
+  if sign.EnableMouse then sign:EnableMouse(not on) end
+end
+
+-- the fight's HUD at the top of the scene: the stage in a pill and, under it, "Auto-fighting" while the cat fights
+-- (read from the Adventure's own state; nothing here changes it)
+local function buildHud(scene)
+  local hud = CreateFrame("Frame", nil, scene)
+  hud:SetPoint("TOP", scene, "TOP", 0, -8); hud:SetSize(140, 44)
+  level(hud, scene, 40)
+  -- two rounded plates (the look's own edge), the stage's and the "Auto-fighting" one under it
+  local function plate(w, h, bg, br, a)
+    local p = CreateFrame("Frame", nil, hud, BT); p:SetSize(w, h)
+    setBD(p, bg, br, a)
+    function p:SetBorder(c) self.__obsSet = true; self:SetBackdropBorderColor(c[1], c[2], c[3], 1); self.__obsSet = nil end
+    return p
+  end
+  hud.pill = plate(124, 22, { 0.02, 0.025, 0.03 }, C.border, 0.84); hud.pill:SetPoint("TOP", 0, 0)
+  hud.stage = fs(hud.pill, "Hud", "", "CENTER"); hud.stage:SetPoint("CENTER", 0, 0)
+  hud.auto = plate(96, 18, { 0.035, 0.14, 0.14 }, { 0.15, 0.42, 0.41 }, 0.88); hud.auto:SetPoint("TOP", hud.pill, "BOTTOM", 0, -4)
+  hud.dot = tex(hud.auto, "OVERLAY", 1, "disc"); hud.dot:SetSize(6, 6); hud.dot:SetPoint("LEFT", 9, 0); hud.dot:SetVertexColor(A[1], A[2], A[3], 1)
+  hud.autoText = fs(hud.auto, "HudSmall", "Auto-fighting", "LEFT"); hud.autoText:SetPoint("LEFT", hud.dot, "RIGHT", 5, 0)
+  local acc, pulse = 1, 0
+  hud:SetScript("OnUpdate", function(self, e)
+    e = e or 0
+    pulse = pulse + e
+    self.dot:SetAlpha(0.55 + 0.45 * math.abs(math.sin(pulse * 3)))
+    acc = acc + e
+    if acc < 0.25 then return end
+    acc = 0
+    local ok, cd = pcall(TCF.CD, TCF)
+    local adv = ok and cd and cd.adv
+    if not adv then self:Hide(); return end
+    local okN, n = pcall(TCF.AdvStages, TCF, adv.tier)
+    local stage = adv.stage or 1
+    local boss = stage % 2 == 0
+    local txt = string.format("STAGE  %d / %d", stage, okN and n or stage)
+    if boss then txt = txt .. "   BOSS" end
+    self.stage:SetText(txt)
+    self.stage:SetTextColor(boss and 1 or C.text[1], boss and 0.62 or C.text[2], boss and 0.32 or C.text[3])
+    self.pill:SetBorder(boss and { 0.55, 0.30, 0.18 } or C.border)
+    local fighting = adv.active and TCF.advRun and true or false
+    self.auto:SetShown(fighting)
+  end)
+  return hud
 end
 
 function S.AdventureScene(scene, slots, catHolder)
+  scene.__obsHud = buildHud(scene)
   -- a dark vignette and a fade at the foot of the fight, the accent line along its top
   local v = tex(scene, "BACKGROUND", 4, "vignette"); v:SetPoint("TOPLEFT", 1, -1); v:SetPoint("BOTTOMRIGHT", -1, 1); v:SetAlpha(0.85)
   local foot = tex(scene, "BACKGROUND", 5, "vfade"); foot:SetPoint("BOTTOMLEFT", 1, 1); foot:SetPoint("BOTTOMRIGHT", -1, 1); foot:SetHeight(60)
@@ -1040,6 +1420,8 @@ end
 
 function S.Float(s, big, y, r, g, b)
   s:SetFontObject(big and F.FloatBig or F.Float)
+  -- a big white hit (a crit) in gold; every other colour (damage taken, heals) as the page gives it
+  if big and r and r > 0.9 and g > 0.9 and b > 0.9 then r, g, b = 1, 0.80, 0.30 end
   if r then s:SetTextColor(r, g, b) end
   return y + 34
 end
@@ -1081,6 +1463,8 @@ function S.Finish(win)
   buildLogo(win)
   buildHeader(win)
   styleStage(win)
+  buildStatTiles(win)
+  buildPlayerCard(win)
   -- the header's own buttons as line-icon squares
   headerIcon(win.paneButton, "ic_pane", 28)
   headerIcon(win.layoutButton, "ic_phone", 28)
@@ -1089,11 +1473,25 @@ function S.Finish(win)
   local setB = win.tabButtons and win.TAB_SETTINGS and win.tabButtons[win.TAB_SETTINGS]
   headerIcon(achB, "ic_achievements", 26)
   headerIcon(setB, "ic_settings", 26)
-  for _, e in ipairs(win.headerExtras or {}) do headerIcon(e.frame, nil, 28) end
+  for _, e in ipairs(win.headerExtras or {}) do if not e.frame.__obsChip then headerIcon(e.frame, nil, 28) end end
   -- the compact menu button
   if win.compactMenuButton then
     local m = win.compactMenuButton
     if m.SetBackdrop then setBD(m, C.btn, C.border) end
+  end
+  -- the resize corner: three quiet strokes that light under the mouse
+  local g = win.sizeGrip
+  if g and g.SetNormalTexture then
+    g:SetSize(14, 14); g:ClearAllPoints(); g:SetPoint("BOTTOMRIGHT", -4, 4)
+    g:SetNormalTexture(ART .. "grip"); g:GetNormalTexture():SetVertexColor(0.36, 0.40, 0.45, 1)
+    g:SetPushedTexture(ART .. "grip"); g:GetPushedTexture():SetVertexColor(A[1], A[2], A[3], 1)
+    g:SetHighlightTexture(ART .. "grip"); local h = g:GetHighlightTexture(); if h then h:SetVertexColor(0.8, 0.84, 0.9, 1) end
+  end
+  -- the Settings page's own "Settings" line (the card's title says it): the row's label for the look buttons
+  for _, e in ipairs(win.settingsLayout or {}) do
+    if e.kind == "title" and e.frame and e.frame.SetText then
+      e.frame:SetFontObject(F.NavHead); e.frame:SetText("WINDOW LOOK"); e.frame:SetTextColor(A[1], A[2], A[3])
+    end
   end
   -- the window's leftovers, once now and again on every page change and open
   S.Walk(win)
@@ -1116,6 +1514,39 @@ function S.Finish(win)
   if cv and cv.SetSection then
     local setSec = cv.SetSection
     cv.SetSection = function(self, ...) local r = setSec(self, ...); S.Sync(win); S.Walk(self); return r end
+  end
+  -- the Quests / Darkmoon Faire switch (UI_Faire.lua): a slate track with the side you are on in the accent
+  local sw = win.faireSwitch
+  if sw and sw.pill and sw.halves and not sw.__obs then
+    sw.__obs = true
+    local function tint(pill, c)
+      for _, t in ipairs(pill and pill.parts or {}) do
+        if t.SetDesaturated then t:SetDesaturated(true) end
+        t:SetVertexColor(c[1], c[2], c[3], 1)
+      end
+    end
+    tint(sw.pill, { 0.30, 0.34, 0.39 })
+    for _, h in ipairs(sw.halves) do tint(h.lamp, { A[1] * 1.15, A[2] * 1.15, A[3] * 1.15 }) end
+    local up = sw.Update
+    function sw:Update(...)
+      local r = up(self, ...)
+      -- the card's title follows the side shown (Quests, Darkmoon Faire)
+      local card = win.obsCard
+      if card then local n, sb = headerText(win); card.title:SetText(n); card.sub:SetText(sb) end
+      for _, h in ipairs(self.halves) do
+        if h.lit then h.label:SetTextColor(0.03, 0.09, 0.10)
+        elseif not (h.key == "faire" and self.faire.glowing) then h.label:SetTextColor(C.text2[1], C.text2[2], C.text2[3]) end
+      end
+      return r
+    end
+    sw:Update()
+  end
+  -- the chess board, whenever its view is built
+  local U = TCF.UI
+  if U and U.ChessView and not U.__obsChess then
+    U.__obsChess = true
+    local build = U.ChessView
+    U.ChessView = function(...) local r = build(...); S.ChessRim(); return r end
   end
   if win.ApplyLayout then win:ApplyLayout() end
   S.Sync(win)

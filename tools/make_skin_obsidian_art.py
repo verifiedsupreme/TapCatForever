@@ -111,6 +111,8 @@ ICON_SVG = {
     "ic_phone": '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
     "ic_wide": '<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
     "ic_bag": '<path d="M9 4.5h6l-1.5 3h-3z"/><path d="M10.5 7.5C6 9 4 13 4 16.5 4 19.5 6.5 21 12 21s8-1.5 8-4.5c0-3.5-2-7.5-6.5-9"/>',
+    "chev_l": '<polyline points="14.5 5.5 8 12 14.5 18.5"/>',
+    "chev_r": '<polyline points="9.5 5.5 16 12 9.5 18.5"/>',
     "mark": '<path d="M4.5 19.5V7.5L8 3l3 4h2l3-4 3.5 4.5v12a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5z"/><circle cx="9" cy="13" r="1.2" fill="white" stroke="none"/><circle cx="15" cy="13" r="1.2" fill="white" stroke="none"/>',
 }
 
@@ -155,14 +157,21 @@ def main():
     t = np.linspace(0, 1, 64, dtype=np.float32)
     save(from_alpha(np.repeat(t[:, None], 16, 1)), "vfade")        # clear at the top, solid at the bottom
     save(from_alpha(np.repeat((1 - t)[None, :], 16, 0)), "hfade")  # solid on the left, clear on the right
-    # the status bar's fill: a quiet top sheen, white so the bar's colour shows through
-    g = np.ones((16, 16), np.float32)
-    shade = np.linspace(1.0, 0.72, 16, dtype=np.float32)[:, None]
+    # the status bar's fill: white (the bar's colour shows through), a bright top sheen over a soft fall to the
+    # bottom, and a thin dark foot so a bar reads as a raised strip
+    shade = np.linspace(1.0, 0.66, 16, dtype=np.float32)
+    shade[0], shade[1], shade[2] = 1.0, 1.0, 0.97
+    shade[-1] = 0.5
     arr = np.zeros((16, 16, 4), np.uint8)
-    arr[..., :3] = (np.repeat(shade, 16, 1)[..., None] * 255).astype(np.uint8)
-    arr[1, :, :3] = 255
+    arr[..., :3] = (np.repeat(shade[:, None], 16, 1)[..., None] * 255).astype(np.uint8)
     arr[..., 3] = 255
     save(Image.fromarray(arr, "RGBA"), "bar")
+    # the resize corner: three short diagonal strokes
+    im = Image.new("L", (32 * SS, 32 * SS), 0)
+    d = ImageDraw.Draw(im)
+    for k in (10, 18, 26):
+        d.line([(32 * SS - 4 * SS, (32 - k) * SS), ((32 - k) * SS, 32 * SS - 4 * SS)], fill=255, width=int(2 * SS))
+    save(from_alpha(np.asarray(im.resize((32, 32), Image.LANCZOS)).astype(np.float32) / 255), "grip")
     save(pill(64, 32, False), "toggle_off")
     save(pill(64, 32, True), "toggle_on")
     save(from_alpha(cross(32, 2.2)), "close")
