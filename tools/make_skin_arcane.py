@@ -251,6 +251,14 @@ ICONS = {
     "achievements": '<path d="M32 11 L38 24 L52 25.5 L41.5 35 L44.5 49 L32 42 L19.5 49 L22.5 35 L12 25.5 L26 24 Z"/>',
     "settings": '<circle cx="32" cy="32" r="7.5"/><path d="M32 10 V17 M32 47 V54 M10 32 H17 M47 32 H54 M16.4 16.4 L21.4 21.4 M42.6 42.6 L47.6 47.6 M16.4 47.6 L21.4 42.6 M42.6 21.4 L47.6 16.4"/><circle cx="32" cy="32" r="15"/>',
     "compendium": '<path d="M32 19 C26 15 18 15 13 17 V49 C18 47 26 47 32 51 C38 47 46 47 51 49 V17 C46 15 38 15 32 19 Z"/><path d="M32 19 V51"/>',
+    "compact": '<rect x="21" y="11" width="22" height="42" rx="4"/><path d="M29 47 H35"/>',
+    "wide": '<rect x="10" y="16" width="44" height="30" rx="4"/><path d="M24 53 H40"/><path d="M32 46 V53"/>',
+    "st_power": '<path d="M36 9 L17 36 H30 L27 55 L47 27 H34 Z"/>',
+    "st_dps": '<path d="M47 12 H52 V17 L27 42 L22 37 Z"/><path d="M17 33 L31 47"/><path d="M23 41 L14 50"/>',
+    "st_health": '<path d="M32 50 C20 41 12 34 12 25 C12 18 17 14 23 14 C27 14 30 16 32 20 C34 16 37 14 41 14 C47 14 52 18 52 25 C52 34 44 41 32 50 Z"/>',
+    "st_armor": '<path d="M32 10 L50 17 V31 C50 42 42 50 32 54 C22 50 14 42 14 31 V17 Z"/>',
+    "st_crit": '<circle cx="32" cy="32" r="16"/><circle cx="32" cy="32" r="5.5"/><path d="M32 8 V16 M32 48 V56 M8 32 H16 M48 32 H56"/>',
+    "st_ilvl": '<path d="M20 14 H44 L53 26 L32 52 L11 26 Z"/><path d="M11 26 H53"/><path d="M26 14 L32 26 L38 14"/><path d="M32 26 V52"/>',
     "character": '<path d="M18 48 V28 L14 14 L25 21 H39 L50 14 L46 28 V48 Z"/><circle cx="26" cy="33" r="2.4" class="f"/><circle cx="38" cy="33" r="2.4" class="f"/><path d="M29 41 Q32 44 35 41"/>',
 }
 
@@ -275,9 +283,49 @@ def icons():
         save(out, "ic_" + k)
 
 
+def extras():
+    """(polish) the glossy bar fill, the chevron, the badge capsule, the primary button's fill"""
+    # a bar fill: a bright top edge, a soft highlight band, darker at the bottom (tinted by the bar's colour)
+    y = (np.arange(16) + 0.5) / 16
+    v = 0.62 + 0.38 * (1 - y) ** 1.4 + 0.30 * np.exp(-((y - 0.22) / 0.07) ** 2) + 0.25 * np.exp(-((y - 0.03) / 0.04) ** 2)
+    b = np.ones((16, 64, 4)); b[..., 0] = b[..., 1] = b[..., 2] = np.clip(v, 0, 1)[:, None]
+    save(b, "bar")
+    # the spark at a bar's leading edge (16 x 64: a tall soft streak)
+    yy, xx = np.mgrid[0:64, 0:16].astype(np.float64) + 0.5
+    a = np.exp(-(((xx - 8) / 3.2) ** 2)) * np.exp(-(((yy - 32) / 24) ** 2))
+    save(np.stack([np.ones_like(a), np.ones_like(a), np.ones_like(a), np.clip(a, 0, 1)], 2), "spark")
+    SS = 4
+    y, x = (np.mgrid[0:32 * SS, 0:32 * SS].astype(np.float64) + 0.5) / SS
+    def seg(p0, p1):
+        (x0, y0), (x1, y1) = p0, p1
+        dx, dy = x1 - x0, y1 - y0; L2 = dx * dx + dy * dy
+        t = np.clip(((x - x0) * dx + (y - y0) * dy) / L2, 0, 1)
+        return np.hypot(x - (x0 + t * dx), y - (y0 + t * dy))
+    d = np.minimum(seg((12, 8), (21, 16)), seg((21, 16), (12, 24)))
+    a = np.clip(1.5 - d, 0, 1) + 0.35 * np.exp(-(d / 2.5) ** 2)
+    save(down(np.stack([np.ones_like(a), np.ones_like(a), np.ones_like(a), np.clip(a, 0, 1)], 2), SS), "chev")
+    # a capsule (64 x 32) for the count badges
+    y, x = (np.mgrid[0:32 * SS, 0:64 * SS].astype(np.float64) + 0.5) / SS
+    d = rrect_sdf(x, y, 2, 2, 62, 30, 14)
+    inside = np.clip(0.5 - d, 0, 1)
+    yy = y / 32
+    shade = 0.82 + 0.18 * (1 - yy)
+    rim = np.exp(-(np.abs(d) / 0.9) ** 2) * 0.6
+    a = np.clip(inside + rim * 0.4, 0, 1)
+    col = np.clip(shade + rim * 0.4, 0, 1)
+    save(down(np.stack([col, col, col, a], 2), SS), "pill")
+    # the primary button's fill (16 x 64): light from the top, deeper below, a lit top rim
+    y = (np.arange(64) + 0.5) / 64
+    v = 0.70 + 0.30 * (1 - y) + 0.25 * np.exp(-((y - 0.04) / 0.04) ** 2)
+    b = np.ones((64, 16, 4)); b[..., 0] = b[..., 1] = b[..., 2] = np.clip(v, 0, 1)[:, None]
+    save(b, "cta")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["extras"]:
+        extras(); icons(); print("wrote extras"); sys.exit(0)
     nebula(); frost()
     edge("edge", inset=7.5, rad=9, core=0.9, glow=4.5, glowA=0.32)
     edge("edge_thin", inset=6.5, rad=7, core=0.8, glow=2.5, glowA=0.18, top=1.0, side=0.85, bottom=0.7)
-    glow(); grads(); ring(); glyphs(); icons()
+    glow(); grads(); ring(); glyphs(); icons(); extras()
     print("wrote", sorted(os.listdir(OUT)))

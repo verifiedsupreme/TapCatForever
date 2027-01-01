@@ -312,6 +312,7 @@ TCF.UI.Builders.shop = function(page, win)
     c.price = Text(c, "GameFontHighlight", nil, "LEFT"); c.price:SetPoint("BOTTOMLEFT", 10, 12)
     c.buy = Button(c, "Buy", 64, 20, function() if c.id then TCF:BuyItem(c.id) end end)
     c.buy:SetPoint("BOTTOMRIGHT", -8, 8)
+    TCF.UI.SkinHook("ShopCard", c)   -- (looks) Skin.lua
     cards[i] = c
   end
 

@@ -958,5 +958,7 @@ TCF.UI.Builders.adventure = function(page, win)
     if refreshT > 1 then refreshT = 0; refresh() end
   end)
 
-  return function() refresh() end
+  -- (looks) the look's fight HUD: stage counter, skill tray, stat strip (Skin.lua; nothing in the classic look)
+  U.SkinHook("AdventurePage", page, { scene = scene, abar = abar, abtns = abtns, stats = stats, log = logText, zone = zoneText, zoneSub = zoneSub })
+  return function() refresh(); U.SkinHook("AdventureRefresh", page) end
 end
