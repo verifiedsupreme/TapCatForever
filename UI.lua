@@ -19,7 +19,7 @@ local function Panel(parent, w, h, alpha)
   local f = CreateFrame("Frame", nil, parent, BT)
   if w then f:SetSize(w, h) end
   local S = TCF.skinActive   -- (look test) a window skin (Skin.lua) draws its own panels
-  if S and S.Panel then S.Panel(f, w, h, alpha); return f end
+  if S and S.Panel and TCF.SkinTry("Panel", f, w, h, alpha) then return f end
   if f.SetBackdrop then
     f:SetBackdrop(BACKDROP_PANEL)
     f:SetBackdropColor(0.06, 0.05, 0.09, alpha or 0.85)
@@ -40,9 +40,8 @@ end
 local function Button(parent, txt, w, h, onClick)
   local S = TCF.skinActive
   if S and S.Button then
-    local sb = S.Button(parent, txt, w or 100, h or 22)
-    sb:SetScript("OnClick", onClick)
-    return sb
+    local ok, sb = TCF.SkinTry("Button", parent, txt, w or 100, h or 22)   -- (the classic button if the skin's fails)
+    if ok and sb then sb:SetScript("OnClick", onClick); return sb end
   end
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w or 100, h or 22)
@@ -400,7 +399,7 @@ local function ItemCell(parent, size)
     b.countBg:SetShown(t ~= nil and t ~= "")
   end
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  if TCF.skinActive and TCF.skinActive.ItemCell then TCF.skinActive.ItemCell(b) end
+  if TCF.skinActive then TCF.SkinHook("ItemCell", b) end
   function b:SetItem(it, owned, equipped)
     self.item = it
     local col = TCF.RARITY[it.rarity].color
@@ -479,7 +478,7 @@ function TCF.UI.GearButton(parent, size)
   b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   b.count = Text(b, "NumberFontNormalSmall", nil, "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", -3, 3)
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  if TCF.skinActive and TCF.skinActive.GearButton then TCF.skinActive.GearButton(b) end
+  if TCF.skinActive then TCF.SkinHook("GearButton", b) end
   function b:SetGear(it, emptyIcon)
     self.item = it
     if it then
@@ -785,7 +784,7 @@ function TCF:ToggleWindow()
 end
 
 function TCF:CreateWindow()
-  local SKIN = TCF.ActivateSkin and TCF:ActivateSkin() or {}   -- (look test) the window skin, fixed for this session (Skin.lua)
+  if TCF.ActivateSkin then TCF:ActivateSkin() end   -- (look test) the window skin, fixed for this session (Skin.lua)
   local W, H = 920, 620
   local win = CreateFrame("Frame", "TapCatForeverWindow", UIParent, BT)
   win:SetSize(W, H); win:SetPoint("CENTER")
@@ -1175,7 +1174,7 @@ function TCF:CreateWindow()
     for j, b in pairs(viewBtns) do if j == shown then b:LockHighlight() else b:UnlockHighlight() end end
     syncViewBar()
     if win.OnTabSelected then win:OnTabSelected(i) end
-    if SKIN.OnTab then SKIN.OnTab(win, i, view) end
+    if TCF.skinActive then TCF.SkinHook("OnTab", win, i, view) end
     win:Refresh()
   end
   -- the page shown for the open tab: its own, or a folded tab's (the Adventure tab's abilities page)
@@ -1943,7 +1942,7 @@ function TCF:CreateWindow()
                 compBtn = compBtn, left = left, right = right, pages = pages, iconTabs = ICON_TABS,
                 stage = stage, previewClear = clearPv,   -- (1.9.2) where the cat is (win:CatSpot, UI_Window.lua)
                 stats = statLines, lvl = lvl, xp = xp, xpText = xpText, className = className }   -- (look test: a skin's stat card)
-  if SKIN.WindowFrame then SKIN.WindowFrame(win) end
+  if TCF.skinActive then TCF.SkinHook("WindowFrame", win) end
   if TCF.UI.SetupWindowLayout then TCF.UI.SetupWindowLayout(win) end
   win:SetScript("OnShow", function(s)
     s:Refresh(); if s.ShowPurrHint then s:ShowPurrHint() end

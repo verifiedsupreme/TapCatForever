@@ -204,7 +204,7 @@ for k, v in pairs(_G) do
 end
 ck(#blank == 0, "no Forged font object is left without a font: " .. table.concat(blank, ", "))
 local said = 0
-for _, m in ipairs(_notes) do if tostring(m):find("fonts load after the game restarts", 1, true) then said = said + 1 end end
+for _, m in ipairs(_notes) do if tostring(m):find("usually load after the game restarts", 1, true) then said = said + 1 end end
 ck(said == 1, "the player is told once that the fonts come after a restart: " .. said)
 ck(_G[F.own.hit2].path == "Fonts\\ARIALN.TTF", "the outlined numbers fall back to the game's number font")
 ck(_G[F.own.title].size == 21, "at our size")
@@ -217,7 +217,7 @@ T.db.ui.skin = "forged"
 T:ToggleWindow()
 local F = T.SKINS.forged
 ck(not F.fontFallback, "our files read: no fallback")
-ck(_G[F.own.title].path:find("InterDisplay%-ExtraBold%.otf$"), "the title is Inter Display: " .. tostring(_G[F.own.title].path))
+ck(_G[F.own.title].path:find("InterDisplay%-ExtraBold%.ttf$"), "the title is Inter Display: " .. tostring(_G[F.own.title].path))
 ck(F.Spaced("Gear"):find("\226\128\138"), "titles are letter-spaced")
 '''
 

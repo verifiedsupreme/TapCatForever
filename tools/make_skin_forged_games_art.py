@@ -70,6 +70,9 @@ def room(w=512, h=256):
 
 # ---------------------------------------------------------------- card tables: a gunmetal rim, a gold inlay, the cloth
 def table(name, rim, radius, felt_col, arcs=False, w=1024, h=512):
+    """rim: the rim's width, or (top, sides, bottom): the blackjack table keeps a wide rim at the top (the dealer's
+    name sits on it) and a thin one at the sides and the bottom, so the bet and the buttons stay on the cloth"""
+    rt, rs, rb = (rim, rim, rim) if isinstance(rim, (int, float)) else rim
     img = np.ones((h, w, 4))
     y, x = np.mgrid[0:h, 0:w]
     v = (y + 0.5) / h
@@ -78,15 +81,15 @@ def table(name, rim, radius, felt_col, arcs=False, w=1024, h=512):
     img[..., 0], img[..., 1], img[..., 2] = rimc * 1.0, rimc * 1.03, rimc * 1.12
     outer = mask(w, h, lambda d, S: d.rectangle([2 * S, 2 * S, (w - 2) * S, (h - 2) * S], outline=255, width=S))
     paint(img, outer, (0.19, 0.195, 0.21), 0.9)
-    step = mask(w, h, lambda d, S: d.rounded_rectangle([(rim - 10) * S, (rim - 10) * S, (w - rim + 10) * S, (h - rim + 10) * S],
+    step = mask(w, h, lambda d, S: d.rounded_rectangle([(rs - 10) * S, (rt - 10) * S, (w - rs + 10) * S, (h - rb + 10) * S],
                                                      radius=(radius + 10) * S, fill=255))
     paint(img, step, (0.055, 0.057, 0.064), 1.0)
     # the gold inlay just outside the cloth
-    inlay = mask(w, h, lambda d, S: d.rounded_rectangle([(rim - 4) * S, (rim - 4) * S, (w - rim + 4) * S, (h - rim + 4) * S],
+    inlay = mask(w, h, lambda d, S: d.rounded_rectangle([(rs - 4) * S, (rt - 4) * S, (w - rs + 4) * S, (h - rb + 4) * S],
                                                       radius=(radius + 4) * S, outline=255, width=int(1.6 * S)))
     paint(img, inlay, GOLD, 0.95)
     # the cloth
-    cloth = mask(w, h, lambda d, S: d.rounded_rectangle([rim * S, rim * S, (w - rim) * S, (h - rim) * S], radius=radius * S, fill=255))
+    cloth = mask(w, h, lambda d, S: d.rounded_rectangle([rs * S, rt * S, (w - rs) * S, (h - rb) * S], radius=radius * S, fill=255))
     u = (x + 0.5) / w
     r = np.sqrt(((u - 0.5) / 0.7) ** 2 + ((v - 0.45) / 0.8) ** 2)
     shade = 1.0 - 0.42 * np.clip(r, 0, 1) ** 1.5
@@ -94,7 +97,7 @@ def table(name, rim, radius, felt_col, arcs=False, w=1024, h=512):
     k = cloth[..., None]
     img[..., 0:3] = img[..., 0:3] * (1 - k) + fc * k
     # an inner shadow under the rim
-    inner = mask(w, h, lambda d, S: d.rounded_rectangle([(rim + 1) * S, (rim + 1) * S, (w - rim - 1) * S, (h - rim - 1) * S],
+    inner = mask(w, h, lambda d, S: d.rounded_rectangle([(rs + 1) * S, (rt + 1) * S, (w - rs - 1) * S, (h - rb - 1) * S],
                                                       radius=radius * S, outline=255, width=3 * S))
     paint(img, inner * cloth, (0, 0, 0), 0.35)
     if arcs:
@@ -133,7 +136,7 @@ def help_badge(n=64):
     img = np.zeros((n, n, 4))
     disc = mask(n, n, lambda d, S: d.ellipse([4 * S, 4 * S, (n - 4) * S, (n - 4) * S], fill=255))
     ring = mask(n, n, lambda d, S: d.ellipse([5 * S, 5 * S, (n - 5) * S, (n - 5) * S], outline=255, width=int(3 * S)))
-    font = ImageFont.truetype(os.path.join(FONTS, "InterDisplay-Bold.otf"), 36 * 4)
+    font = ImageFont.truetype(os.path.join(HERE, "fonts_src", "InterDisplay-Bold.otf"), 36 * 4)
     def q(d, S):
         d.text((n * S / 2, n * S / 2 + 1 * S), "?", font=font, fill=255, anchor="mm")
     qm = mask(n, n, q)
@@ -180,7 +183,7 @@ def chess_marks(n=64):
 
 room()
 chess_marks()
-table("felt", rim=40, radius=30, felt_col=(0.085, 0.265, 0.190), arcs=True)
+table("felt", rim=(40, 16, 16), radius=26, felt_col=(0.085, 0.265, 0.190), arcs=True)
 table("sol_felt", rim=27, radius=24, felt_col=(0.06, 0.16, 0.12))
 plate()
 help_badge()

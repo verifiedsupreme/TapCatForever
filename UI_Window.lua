@@ -340,7 +340,7 @@ local function SetupLayout(win)
     b:SetPoint("TOP", rtabs, "TOPLEFT", step * (col + 0.5), -row * C.TAB_ROW)
     b.label = U.Text(rtabs, "GameFontHighlightSmall", name); b.label:SetPoint("TOP", b, "BOTTOM", 0, -1)
     b.tab, b.name = i, name
-    if SKIN.RoundTab then SKIN.RoundTab(b, name) end
+    if TCF.skinActive then TCF.SkinHook("RoundTab", b, name) end
     b:SetScript("OnClick", function() win.menuOpen = nil; win:ClickTab(i); TCF:PlaySound("click"); win:ApplyLayout() end)
     b:SetScript("OnEnter", function(self)
       self.hover = true; self:ShowGlow()
@@ -830,7 +830,7 @@ local function SetupLayout(win)
     TCF:FitNewsStrip()
     if self.OnLayout then self:OnLayout(mode) end
     if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end   -- (1.9.2) off the cat
-    if SKIN.OnLayout then SKIN.OnLayout(self, mode) end
+    if TCF.skinActive then TCF.SkinHook("OnLayout", self, mode) end
   end
 
   function win:RefreshCompact()

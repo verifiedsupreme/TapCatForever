@@ -2,7 +2,7 @@
 -- gunmetal panels with a faint brushed-metal grain, thin bronze-gold hairlines with small angled corner brackets, a left
 -- sidebar with icons and section headers, bold letter-spaced titles in Inter, dark buttons with a gold edge. Only the look
 -- changes: every page, button and number is the same one the classic window has (Skin.lua has the hooks' contract).
--- Art: Art/skin/forged/ (tools/make_skin_forged_art.py). Fonts: Fonts/Inter*.otf (SIL Open Font License, Fonts/OFL.txt).
+-- Art: Art/skin/forged/ (tools/make_skin_forged_art.py). Fonts: Fonts/Inter*.ttf (SIL Open Font License, Fonts/OFL.txt).
 local ADDON, TCF = ...
 
 local F = { key = "forged", name = "Forged", nav = "sidebar", navW = 168 }
@@ -93,12 +93,20 @@ local OWN = {
 F.fonts = {}      -- GameFont* name -> our font object's name (the shared Text helper and the walker use it)
 F.own = {}        -- our own fonts by key
 
--- SetFont answers false when the file can't be read: a font file the client hasn't seen yet (files added to an addon
--- are only found after the game restarts), or a broken one. An error counts as false too.
-local function trySetFont(f, path, size, flags)
+-- Whether SetFont really read the file. Clients differ in what SetFont answers (true, false, or nothing at all for a
+-- file they can't read: one the client hasn't seen yet, as files added to an addon are only found after the game
+-- restarts, or a broken one), so the answer only counts when it is a plain false (or an error). Otherwise the font
+-- is read back: a client that has a font to give says which file it uses, and that must be the one we set (case and
+-- slashes aside). Only a client that gives no font back at all (a test stand-in) is taken at its word.
+local function normPath(p) return type(p) == "string" and (p:lower():gsub("/", "\\")) or nil end
+local function trySetFont(f, path, size, flags, setter)
   if type(path) ~= "string" or path == "" then return false end
-  local ok, r = pcall(f.SetFont, f, path, size, flags)
-  return ok and r ~= false
+  local ok, r = pcall(setter or f.SetFont, f, path, size, flags)
+  if not ok or r == false then return false end
+  local gok, got = true, nil
+  if f.GetFont then gok, got = pcall(f.GetFont, f) end
+  if gok and type(got) == "string" then return normPath(got) == normPath(path) end
+  return true
 end
 F.trySetFont = trySetFont
 -- the game's own font file for a stand-in: the font object's (GameFontNormal for ours), else the client's default
@@ -115,7 +123,7 @@ F.gameFontPath = gameFontPath
 function F.SetFontFile(f, file, size, flags, gameObj)
   if not (f and f.SetFont) then return false end
   flags = flags or ""
-  local path = (type(file) == "string" and file:find("\\", 1, true)) and file or (FONT .. tostring(file) .. ".otf")
+  local path = (type(file) == "string" and file:find("\\", 1, true)) and file or (FONT .. tostring(file) .. ".ttf")
   if trySetFont(f, path, size, flags) then return true end
   F.fontFallback = true
   if not trySetFont(f, gameFontPath(gameObj or "GameFontNormal"), size, flags)
@@ -127,10 +135,20 @@ function F.SetFontFile(f, file, size, flags, gameObj)
 end
 -- F.MakeFont(name, file, size, flags, colour, shadow[, gameObj]): a named font object (CreateFont) in one of our
 -- fonts, with the game's font standing in when ours can't be read. Returns its name, or nil without CreateFont.
+-- A new font object starts as a copy of the game's (gameObj, GameFontNormal by default): it is never without a font,
+-- and a file the client can't read shows as the game's font still being there. Every Forged file makes its fonts
+-- here (F.madeFonts lists them).
+F.madeFonts = {}
 function F.MakeFont(name, file, size, flags, colour, shadow, gameObj)
   if not CreateFont then return nil end
-  local f = _G[name] or CreateFont(name)
-  if not f then return nil end
+  local f = _G[name]
+  if not f then
+    f = CreateFont(name)
+    if not f then return nil end
+    local g = _G[gameObj or "GameFontNormal"]
+    if g and f.SetFontObject then pcall(f.SetFontObject, f, g) end
+    F.madeFonts[#F.madeFonts + 1] = name
+  end
   F.SetFontFile(f, file, size, flags, gameObj)
   local c = (type(colour) == "table" and colour) or C[colour or "text"] or C.text
   if f.SetTextColor then f:SetTextColor(c[1], c[2], c[3]) end
@@ -146,21 +164,23 @@ local function makeFont(key, spec, fallback, gameObj)
   -- (a client without CreateFont, such as a test stand-in, keeps WoW's own fonts)
   return F.MakeFont("TCFForged_" .. key, spec[1], spec[2], spec[3] or "", spec[4], spec[5], gameObj) or fallback
 end
--- our files couldn't be read (they are found after the game restarts): any of the look's font objects still without a
--- font (made by the other Forged files with a plain SetFont) gets the game's, so no text is blank. Runs once when the
--- window is built and again on a tab change, only in that case.
+-- our files couldn't be read (the client finds files added to an addon after the game restarts): the fonts made so
+-- far (F.madeFonts, never a sweep of the globals) each get the game's font if one has none, and the player is told
+-- once. Runs when the window is built and on a tab change; after the first time it does nothing.
 function F.FixFonts()
-  if not F.fontFallback then return end
+  if not F.fontFallback or F.fontsFixed then return end
+  F.fontsFixed = true
   local gp = gameFontPath("GameFontNormal")
-  for k, v in pairs(_G) do
-    if type(k) == "string" and k:sub(1, 9) == "TCFForged" and type(v) == "table" and v.GetFont and v.SetFont then
+  for _, n in ipairs(F.madeFonts) do
+    local v = _G[n]
+    if type(v) == "table" and v.GetFont and v.SetFont then
       local ok, p = pcall(v.GetFont, v)
       if ok and not p then trySetFont(v, gp, 12, "") end
     end
   end
   if not F.fontNoticeShown and TCF.Print then
     F.fontNoticeShown = true
-    TCF:Print("The Forged look's fonts load after the game restarts. Until then it uses the game's font.", true)
+    TCF:Print("The Forged look couldn't load its fonts, so it uses the game's font for now. They usually load after the game restarts.", true)
   end
 end
 
@@ -1242,11 +1262,15 @@ end
 function F.FaireSwitch(sw)
   local function hidePill(p) for _, t in ipairs(p and p.parts or {}) do t:Hide(); t.Show = t.Hide end end
   hidePill(sw.pill)
-  local bg = Tex(sw, "BACKGROUND", 1, A .. "grad_v", C.btn[1], C.btn[2], C.btn[3], 1); bg:SetAllPoints()
-  Lines(sw, "BORDER", C.line, 1)
+  -- (4 higher, so 8 clear of the section title under it)
+  local pt, rel, rp, x, y = sw:GetPoint(1)
+  if pt and type(y) == "number" then sw:ClearAllPoints(); sw:SetPoint(pt, rel, rp, x, y + 4) end
+  -- underline tabs, as the Compendium's and the Commissions' are: no box, a hairline under both, the chosen one's
+  -- words white over a gold line and a faint warm light
+  local base = Solid(sw, "BORDER", 1, C.line, 1); base:SetPoint("BOTTOMLEFT", 0, 0); base:SetPoint("BOTTOMRIGHT", 0, 0); base:SetHeight(1)
   for _, h in ipairs(sw.halves or {}) do
     hidePill(h.lamp)
-    local on = Tex(h, "BACKGROUND", 3, A .. "glow_up", C.gold[1], C.gold[2], C.gold[3], 0.35); on:SetAllPoints()
+    local on = Tex(h, "BACKGROUND", 3, A .. "glow_up", C.gold[1], C.gold[2], C.gold[3], 0.12); on:SetAllPoints()
     local bar = Solid(h, "ARTWORK", 3, C.gold, 1); bar:SetPoint("BOTTOMLEFT", 0, -1); bar:SetPoint("BOTTOMRIGHT", 0, -1); bar:SetHeight(2)
     h.lamp.SetShown = function(self, v) self.shown = v and true or false; on:SetShown(self.shown); bar:SetShown(self.shown) end
     h.lamp.SetLit = function() end
@@ -1254,8 +1278,8 @@ function F.FaireSwitch(sw)
     local raw = h.label.SetTextColor
     h.label.SetTextColor = function(self, r, g, b, a)
       if r and g and b then
-        if r > 0.99 and g > 0.99 and b > 0.99 then r, g, b = C.goldHi[1], C.goldHi[2], C.goldHi[3]
-        elseif b > r then r, g, b = C.muted[1], C.muted[2], C.muted[3] end
+        if r > 0.99 and g > 0.99 and b > 0.99 then r, g, b = C.white[1], C.white[2], C.white[3]
+        elseif b > r then r, g, b = C.tabText[1], C.tabText[2], C.tabText[3] end
       end
       return raw(self, r, g, b, a)
     end
@@ -1347,20 +1371,6 @@ function F.Scene(scene)
     t = t + (e or 0)
     if t < 0.25 and hud.done then return end
     t = 0; hud.done = true
-    local ok, cd = pcall(TCF.CD, TCF)
-    local adv = ok and cd and cd.adv
-    if not adv or not adv.tier then hud:Hide(); return end
-    local n = TCF.AdvStages and TCF:AdvStages(adv.tier) or 0
-    local boss = (adv.stage or 0) % 2 == 0
-    hud.fgStage:SetText(Spaced(boss and "Boss" or "Stage", true) .. "  " .. tostring(adv.stage or 1) .. " / " .. tostring(n))
-    if boss then hud.fgStage:SetTextColor(1, 0.62, 0.30) else hud.fgStage:SetTextColor(1, 1, 1) end
-    local fighting = adv.active and true or false
-    hud.fgText:SetText(Spaced(fighting and "Auto-fighting" or "Resting", true))
-    local w = (tonumber(hud.fgStage:GetStringWidth() or nil) or 80) + (tonumber(hud.fgText:GetStringWidth() or nil) or 70) + 52
-    hud:SetWidth(max(150, w))
-    local c = fighting and C.good or C.dim
-    hud.fgDot:SetColorTexture(c[1], c[2], c[3], 1)
-    hud:Show()
     -- the log under the fight: a dark inset, once the page has made it
     local page = scene:GetParent()
     local lt = page and rawget(page, "advLogText")
@@ -1378,6 +1388,23 @@ function F.Scene(scene)
       edge("TOPLEFT", "BOTTOMLEFT", 2, nil, C.goldDim)
       page.fgLogBox = bg
     end
+    local ok, cd = pcall(TCF.CD, TCF)
+    local adv = ok and cd and cd.adv
+    if not adv or not adv.tier then hud:Hide(); hud.lTier = nil; return end
+    local fighting = adv.active and true or false
+    -- (nothing changed since the last look: nothing to redo)
+    if hud.lTier == adv.tier and hud.lStage == adv.stage and hud.lOn == fighting and hud:IsShown() then return end
+    hud.lTier, hud.lStage, hud.lOn = adv.tier, adv.stage, fighting
+    local n = TCF.AdvStages and TCF:AdvStages(adv.tier) or 0
+    local boss = (adv.stage or 0) % 2 == 0
+    hud.fgStage:SetText(Spaced(boss and "Boss" or "Stage", true) .. "  " .. tostring(adv.stage or 1) .. " / " .. tostring(n))
+    if boss then hud.fgStage:SetTextColor(1, 0.62, 0.30) else hud.fgStage:SetTextColor(1, 1, 1) end
+    hud.fgText:SetText(Spaced(fighting and "Auto-fighting" or "Resting", true))
+    local w = (tonumber(hud.fgStage:GetStringWidth() or nil) or 80) + (tonumber(hud.fgText:GetStringWidth() or nil) or 70) + 52
+    hud:SetWidth(max(150, w))
+    local c = fighting and C.good or C.dim
+    hud.fgDot:SetColorTexture(c[1], c[2], c[3], 1)
+    hud:Show()
   end
   over:SetScript("OnUpdate", upd)
   scene.fgHud = hud
@@ -1411,7 +1438,10 @@ function F.AbilityBar(abar)
     local list = TCF.UI.advAbilityButtons or {}
     local first, last
     for _, b in ipairs(list) do if b:IsShown() then first = first or b; last = b end end
-    if not first then plate:Hide(); return end
+    if not first then plate:Hide(); plate.fgFirst = nil; return end
+    -- (the same abilities shown: the plate already sits round them)
+    if first == plate.fgFirst and last == plate.fgLast and plate:IsShown() then return end
+    plate.fgFirst, plate.fgLast = first, last
     plate:ClearAllPoints(); plate:SetPoint("TOPLEFT", first, "TOPLEFT", -9, 4); plate:SetPoint("BOTTOMRIGHT", last, "BOTTOMRIGHT", 9, -4)
     plate:Show()
   end

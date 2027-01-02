@@ -473,7 +473,7 @@ TCF.UI.Builders.adventure = function(page, win)
   local shade = scene:CreateTexture(nil, "BACKGROUND", nil, 2); shade:SetPoint("BOTTOMLEFT", 4, 4); shade:SetPoint("BOTTOMRIGHT", -4, 4)
   shade:SetHeight(70); shade:SetColorTexture(0, 0, 0, 0.15)
   local SKIN = TCF.skinActive or {}   -- (look test) a window skin's frame for the fight (Skin.lua)
-  if SKIN.Scene then SKIN.Scene(scene) end
+  if TCF.skinActive then TCF.SkinHook("Scene", scene) end
 
   local catHolder = CreateFrame("Frame", nil, scene)
   catHolder:SetSize(130, 130); catHolder:SetPoint("BOTTOMLEFT", 30, 10)
@@ -533,7 +533,7 @@ TCF.UI.Builders.adventure = function(page, win)
     f.bar = Bar(top, 96, 0.85, 0.15, 0.15); f.bar:SetPoint("TOP", 0, 8)
     f.name = Text(top, "GameFontNormalSmall"); f.name:SetPoint("BOTTOM", f.bar, "TOP", 0, 2); f.name:SetWidth(130)
     f.shake, f.fade, f.anim = 0, 0, 0
-    if SKIN.EnemySlot then SKIN.EnemySlot(f) end
+    if TCF.skinActive then TCF.SkinHook("EnemySlot", f) end
     f:Hide()
     slots[i] = f
   end
@@ -554,7 +554,7 @@ TCF.UI.Builders.adventure = function(page, win)
     end
     fs:SetFontObject(big and "GameFontNormalHuge" or "GameFontNormalLarge")
     fs:SetText(txt); fs:SetTextColor(r, g, b); fs:Show()
-    if SKIN.FloatText then SKIN.FloatText(fs, big, r, g, b) end
+    if TCF.skinActive then TCF.SkinHook("FloatText", fs, big, r, g, b) end
     fs.active, fs.age, fs.x, fs.y = true, 0, x + random(-12, 12), y + (SKIN.float and (x < 200 and SKIN.float.catDy or SKIN.float.dy) or 0)
   end
 
@@ -617,7 +617,7 @@ TCF.UI.Builders.adventure = function(page, win)
   local abar, abtns = CreateFrame("Frame", nil, page), {}
   TCF.UI.advAbilityButtons = abtns   -- (tests)
   abar:SetSize(532, 32); abar:SetPoint("TOP", scene, "BOTTOM", 0, -2)
-  if SKIN.AbilityBar then SKIN.AbilityBar(abar) end
+  if TCF.skinActive then TCF.SkinHook("AbilityBar", abar) end
   local function abilityButton(i)
     local b = CreateFrame("Frame", nil, abar); b:SetSize(30, 30)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -641,7 +641,7 @@ TCF.UI.Builders.adventure = function(page, win)
       GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    if SKIN.AbilitySlot then SKIN.AbilitySlot(b) end
+    if TCF.skinActive then TCF.SkinHook("AbilitySlot", b) end
     abtns[i] = b
     return b
   end

@@ -104,6 +104,8 @@ local FONT_MAP = {
   ["fonts\\skurri.ttf"] = "InterDisplay-ExtraBold",
 }
 local function mapFont(path, size, flags)
+  -- (our files can't be read this session: the page keeps the game's fonts it asked for)
+  if F.fontFallback then return path, size, flags end
   local p = type(path) == "string" and path:lower():gsub("/", "\\") or nil
   local std = STANDARD_TEXT_FONT and STANDARD_TEXT_FONT:lower():gsub("/", "\\")
   local to = p and (FONT_MAP[p] or (p == std and "Inter-Medium") or nil)
@@ -111,19 +113,28 @@ local function mapFont(path, size, flags)
   -- (a big outlined number reads better in the bold cut, and THICKOUTLINE is heavy next to Inter)
   if to == "Inter-Medium" and size and size >= 16 then to = "InterDisplay-Bold" end
   if flags == "THICKOUTLINE" then flags = "OUTLINE" end
-  return FONT .. to .. ".otf", size, flags
+  return FONT .. to .. ".ttf", size, flags
 end
 G.mapFont = mapFont
+-- the page's font in ours; when our file can't be read, the one the page asked for (never a failed SetFont)
+local function setMapped(fs, raw, path, size, flags)
+  local np, ns, nf = mapFont(path, size, flags)
+  if np ~= path or nf ~= flags then
+    if F.trySetFont(fs, np, ns, nf, raw) then return true end
+    if np ~= path then F.fontFallback = true end
+  end
+  return raw(fs, path, size, flags)
+end
 local function fontString(fs)
   if fs.__fgFont then return end
   fs.__fgFont = true
   local raw = fs.SetFont
   if not raw then return end
-  fs.SetFont = function(self, path, size, flags) return raw(self, mapFont(path, size, flags)) end
+  fs.SetFont = function(self, path, size, flags) return setMapped(self, raw, path, size, flags) end
   local p, s, fl = fs:GetFont()
   if p then
-    local np, ns, nf = mapFont(p, s, fl)
-    if np ~= p or nf ~= fl then raw(fs, np, ns, nf) end
+    local np, _, nf = mapFont(p, s, fl)
+    if np ~= p or nf ~= fl then setMapped(fs, raw, p, s, fl) end
   end
 end
 function G.Fonts(root, depth)
@@ -175,11 +186,21 @@ end
 function G.Solitaire(V)
   if not V then return end
   for _, t in ipairs(V.felt or {}) do retex(t, GA .. "sol_felt") end
+  -- (the full table: the Forged rail is deeper at the top, so the card rows start 16 lower, inside it; the
+  -- columns still end above the bottom, which only brings long columns a little closer together. Once: the
+  -- layout is the same table the view reads every time it lays the cards out)
+  local lay = TCF.SOL_LAYOUTS and TCF.SOL_LAYOUTS.full
+  if lay and not lay.fgShift then
+    lay.fgShift = true
+    lay.topY, lay.tabY = lay.topY + 16, lay.tabY + 16
+    -- (cards laid out already move at once)
+    if V.Render and V.st then pcall(V.Render, V, 0) end
+  end
   local side = V.side
   if side then
     for _, r in ipairs(regions(side)) do
       local l = layerOf(r)
-      if l == "BACKGROUND" and r.GetObjectType and r:GetObjectType() == "Texture" and not pathOf(r) then Card(side, r, 0.9) end
+      if l == "BACKGROUND" and r.GetObjectType and r:GetObjectType() == "Texture" and not pathOf(r) then Card(side, r, 1) end
     end
     for _, k in ipairs(children(side)) do
       -- the Daily Deal box (216 x 120): a card with a gold top edge
@@ -241,7 +262,7 @@ function G.Arena(v)
     local raw = v.how.__rawBorder or v.how.SetBackdropBorderColor
     raw(v.how, C.gold[1], C.gold[2], C.gold[3], 0.9)
   end
-  if v.rangeNum then F.SetFontFile(v.rangeNum, FONT .. "InterDisplay-ExtraBold.otf", 34, "OUTLINE"); v.rangeNum:SetShadowOffset(0, -2) end
+  if v.rangeNum then F.SetFontFile(v.rangeNum, FONT .. "InterDisplay-ExtraBold.ttf", 34, "OUTLINE"); v.rangeNum:SetShadowOffset(0, -2) end
   if v.rangeCap then F.SetFont(v.rangeCap, "btn"); v.rangeCap:SetTextColor(C.goldHi[1], C.goldHi[2], C.goldHi[3]) end
   G.Fonts(scene)
 end
@@ -305,6 +326,11 @@ end
 function G.Casino(cv)
   if not cv or cv.fgGames then return end
   cv.fgGames = true
+  -- the two lines over the games: a little lower, clear of the panel's top edge, and a little closer together
+  if cv.limits and cv.stats then
+    cv.limits:ClearAllPoints(); cv.limits:SetPoint("TOPLEFT", 346, -8)
+    cv.stats:ClearAllPoints(); cv.stats:SetPoint("TOPLEFT", 346, -20)
+  end
   G.Slots(cv.slotsBox)
   G.Blackjack(cv.bjBox)
   G.Solitaire(cv.sol)
@@ -317,9 +343,9 @@ end
 ---------------------------------------------------------------- the Darkmoon Faire side: the night pieces in Forged
 -- (UI_FaireNight.lua's N: the pieces keep their API; their faces change)
 local function nightFont(kind, size)
-  if kind == "title" then return FONT .. "InterDisplay-Bold.otf", size or 15, "" end
-  if kind == "bold" then return FONT .. "Inter-Bold.otf", size or 12, "" end
-  return FONT .. "Inter-Medium.otf", size or 11, ""
+  if kind == "title" then return FONT .. "InterDisplay-Bold.ttf", size or 15, "" end
+  if kind == "bold" then return FONT .. "Inter-Bold.ttf", size or 12, "" end
+  return FONT .. "Inter-Medium.ttf", size or 11, ""
 end
 function G.Night(N)
   if not N or N.fgDone then return end
@@ -368,7 +394,7 @@ function G.Night(N)
     function f:SetTint(r, g, b, a)
       r, g, b = r or 1, g or 1, b or 1
       local k = 0.06
-      return rawTint(self, C.card[1] * (1 - k) + r * k * 0.5, C.card[2] * (1 - k) + g * k * 0.5, C.card[3] * (1 - k) + b * k * 0.5, (a or 1) * 0.94)
+      return rawTint(self, C.card[1] * (1 - k) + r * k * 0.5, C.card[2] * (1 - k) + g * k * 0.5, C.card[3] * (1 - k) + b * k * 0.5, self.fgOpaque and 1 or (a or 1) * 0.94)
     end
     f:SetTint(1, 1, 1, 1)
     if opts and opts.tint then f:SetTint(opts.tint[1], opts.tint[2], opts.tint[3], opts.tint[4]) end
@@ -383,7 +409,7 @@ function G.Night(N)
     local s = sign(parent, text, w, size)
     if s.wood then s.wood:Hide() end
     local lbl = s.label
-    F.SetFontFile(lbl, FONT .. "InterDisplay-ExtraBold.otf", min(15, (size or 15)), "")
+    F.SetFontFile(lbl, FONT .. "InterDisplay-ExtraBold.ttf", min(15, (size or 15)), "")
     lbl:SetTextColor(C.goldHi[1], C.goldHi[2], C.goldHi[3])
     lbl:ClearAllPoints(); lbl:SetPoint("CENTER", 0, 0)
     local function setText(self, t) self.label:SetText(F.Spaced(t, true)) end
@@ -406,7 +432,7 @@ function G.Night(N)
     local e = LinesOn(b, b, gold and C.ctaEdge or C.btnLine, 1, "OVERLAY", 0)
     b.fgEdge = e
     local lsize = size or (h >= 30 and 14 or 12)
-    F.SetFontFile(b.label, FONT .. (h >= 30 and "InterDisplay-Bold.otf" or "Inter-Bold.otf"), lsize, "")
+    F.SetFontFile(b.label, FONT .. (h >= 30 and "InterDisplay-Bold.ttf" or "Inter-Bold.ttf"), lsize, "")
     b.label:SetShadowOffset(gold and 0 or 1, gold and 0 or -1)
     b.textCol = gold and { C.ink[1], C.ink[2], C.ink[3] } or { C.btnText[1], C.btnText[2], C.btnText[3] }
     b.label:SetTextColor(b.textCol[1], b.textCol[2], b.textCol[3])
@@ -447,6 +473,10 @@ end
 function G.Faire(v)
   if not v then return end
   G.Fonts(v)
+  -- the popups over the page (the odds, Lhara's curios, your cards): solid, so the page under them doesn't show
+  for _, pp in pairs(v.popups or {}) do
+    if pp.SetTint then pp.fgOpaque = true; pp:SetTint(0.86, 0.8, 0.94, 1) end
+  end
 end
 
 ---------------------------------------------------------------- the takeovers (the mine): the sign and the fonts
@@ -464,13 +494,29 @@ function G.Takeover(cv)
   end
   if sign and sign.title then
     local _, size = sign.title:GetFont()
-    F.SetFontFile(sign.title, FONT .. "InterDisplay-Bold.otf", min(16, size or 15), "")
+    F.SetFontFile(sign.title, FONT .. "InterDisplay-Bold.ttf", min(16, size or 15), "")
     sign.title:SetTextColor(C.goldHi[1], C.goldHi[2], C.goldHi[3])
   end
   if sign and sign.sub then F.SetFont(sign.sub, "sub"); sign.sub:SetTextColor(C.text[1], C.text[2], C.text[3]) end
   G.Fonts(cv)
   -- what the view builds later (its panels, popups): their fonts when it shows
   if cv.HookScript then cv:HookScript("OnShow", function(self) G.Fonts(self) end) end
+end
+
+-- the mine's "How the mine works" panel: solid (the mine didn't quite hide under it) and a little air between the lines
+function G.MineHow(v)
+  local H = v and v.how
+  if not H or H.fgDone then return end
+  H.fgDone = true
+  local f = H.frame
+  for _, r in ipairs(regions(f)) do
+    if layerOf(r) == "BACKGROUND" and r.GetObjectType and r:GetObjectType() == "Texture" and not pathOf(r) then
+      r:SetColorTexture(C.panel[1], C.panel[2], C.panel[3], 1)
+    end
+  end
+  for _, p in ipairs(H.parts or {}) do
+    if p.text and p.text.SetSpacing then p.text:SetSpacing(2) end
+  end
 end
 
 ---------------------------------------------------------------- install (Forged only, once, when the window is built)
@@ -483,7 +529,7 @@ function G.Install()
   if U.Builders then after(U.Builders, "casino", function() G.Casino(TCF.casinoView) end) end
   after(U, "FaireView", function(r) G.Faire(r[1]) end)
   if U.MK then after(U.MK, "Takeover", function(r) G.Takeover(r[1]) end) end
-  if U.MINE then after(U.MINE, "Build", function(r) G.Fonts(r[1]) end) end
+  if U.MINE then after(U.MINE, "Build", function(r) G.Fonts(r[1]); G.MineHow(U.MINE.v) end) end
 end
 
 local activate = F.Activate

@@ -1113,8 +1113,7 @@ TCF.UI.Builders.casino = function(page, win)
     local b = tex(sign, "bulb", 9, 9, "OVERLAY"); b:SetPoint("CENTER", sign, "TOPLEFT", 30 + i * 28.5, -8)
     signBulbs[#signBulbs + 1] = b
   end
-  local SKIN = TCF.skinActive   -- (look test) a window skin's own sign (Skin.lua)
-  if SKIN and SKIN.CasinoSign then SKIN.CasinoSign(sign, plate, sTitle, signBulbs) end
+  if TCF.skinActive then TCF.SkinHook("CasinoSign", sign, plate, sTitle, signBulbs) end   -- (look test) a window skin's own sign (Skin.lua)
 
   local c = TCF:CasinoData()
   cv.view = c.view or "slots"

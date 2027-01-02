@@ -11,6 +11,10 @@
 #   - switching: the Settings "Look" buttons and /tcf skin save the choice (a reload applies it), /tcf skin alone
 #     says which look is on, a name we don't know changes nothing, a saved key we don't know opens classic, and a
 #     reload keeps the choice; switching back to classic leaves nothing of Forged (no Forged art, fonts or backdrops)
+#   - every skin hook in the shared files goes through TCF.SkinHook or TCF.SkinTry; in classic nothing is
+#     wrapped or hooked (the openers, the builders, GameTooltip), and a place that fails in both looks fails alike
+import os
+
 PRE = r'''
 local T = TapCatForever
 local fails = {}
@@ -123,7 +127,7 @@ FORGED_ART = r'''
 function _forgedTrace()
   local n = 0
   for p in pairs(_textures) do if p:lower():find("skin\\forged", 1, true) then n = n + 1 end end
-  for k in pairs(_G) do if type(k) == "string" and k:find("^TCFForged_") then n = n + 1 end end
+  for k in pairs(_G) do if type(k) == "string" and k:find("^TCFForged") then n = n + 1 end end
   return n
 end
 '''
@@ -147,6 +151,15 @@ _classicErrs = _tour()
 ck(_forgedTrace() == 0, "classic: nothing of Forged is used: " .. _forgedTrace())
 ck(#T.skinErrors == 0, "classic: no skin errors: " .. tostring(T.skinErrors[1]))
 ck(win.skinButtons and win.skinButtons.classic and win.skinButtons.forged, "the Settings Look row has Classic and Forged")
+-- classic leaves the game's and the addon's functions alone: nothing wrapped, nothing hooked
+local FG = T.SKINS.forged
+ck(FG.popups.installed == nil and (FG.popups.wrapped == nil or next(FG.popups.wrapped) == nil), "classic: no opener is wrapped")
+ck(FG.games.installed == nil and rawget(T.UI.Builders, "__fgWrapped") == nil, "classic: no page builder is wrapped")
+ck(FG.pages.wrapped == nil, "classic: the patch notes opener is the addon's own")
+ck(GameTooltip == nil or rawget(GameTooltip, "fgTipHooked") == nil, "classic: GameTooltip is not hooked")
+for _, k in ipairs({ "ToggleBag", "ShowNotice", "ShowLootToast", "ShowPatchNotes", "ShowGearCompare", "ToggleCompendium" }) do
+  ck(_origOpeners[k] == nil or T[k] == _origOpeners[k], "classic: TCF:" .. k .. " is the addon's own")
+end
 '''
 
 FORGED = r'''
@@ -171,8 +184,10 @@ for _, m in ipairs({ true, false }) do
 end
 -- every tab, sub-view and popup, full, narrow and compact: nothing fails that doesn't fail in classic
 local errs, order = _tour()
+-- (a place that fails in classic too must fail the same way: a second fault only Forged has is not hidden by it)
+local function same(e) return (tostring(e or ""):gsub("0x%x+", ""):gsub("table: %x+", "table")) end
 for _, k in ipairs(order) do
-  ck(_classicErrs[k] ~= nil, "forged: " .. k .. ": " .. tostring(errs[k]))
+  ck(_classicErrs[k] ~= nil and same(_classicErrs[k]) == same(errs[k]), "forged: " .. k .. ": " .. tostring(errs[k]) .. " (classic: " .. tostring(_classicErrs[k]) .. ")")
 end
 ck(#T.skinErrors == 0, "forged: no skin errors: " .. table.concat(T.skinErrors, " | "))
 ck(_forgedTrace() > 0, "forged: the Forged art is used")
@@ -187,6 +202,20 @@ local e0 = #T.skinErrors
 local ok = pcall(T.SkinHook, "Boom", win)
 ck(ok and #T.skinErrors == e0 + 1 and T.skinErrors[#T.skinErrors]:find("boom"), "a skin hook's error is kept, not thrown")
 T.SKINS.forged.Boom = nil
+-- a helper with its own classic code (UI.Panel, UI.Button): a failing skin part gives the classic one, and the error is kept
+local FG = T.SKINS.forged
+local rawPanel, rawButton = FG.Panel, FG.Button
+FG.Panel = function() error("panel boom") end
+FG.Button = function() error("button boom") end
+local e1 = #T.skinErrors
+local okP, pf = pcall(T.UI.Panel, win, 40, 20)
+local okB, bf = pcall(T.UI.Button, win, "Try", 60, 20, function() end)
+FG.Panel, FG.Button = rawPanel, rawButton
+ck(okP and pf and okB and bf and bf.GetScript and bf:GetScript("OnClick") ~= nil, "a failing skin Panel or Button falls back to the classic one")
+ck(#T.skinErrors == e1 + 2, "both failures are kept: " .. tostring(#T.skinErrors - e1))
+-- every hook in the shared files goes through TCF.SkinHook or TCF.SkinTry (none is called straight)
+ck(T.SkinTry and select(1, T.SkinTry("NoSuchHook")) == false, "SkinTry: no hook, nothing run")
+T.skinErrors[e1 + 1], T.skinErrors[e1 + 2] = nil, nil
 -- the main action is the one the page marks (the stand-in's buttons learn to be enabled and disabled first)
 local M
 do
@@ -278,8 +307,31 @@ T:ToggleWindow()
 ck(T.skinActive.key == "classic" and T.window.skinNav == nil, "and the window opens classic")
 '''
 
+ORIG = r'''
+_origOpeners = {}
+for _, k in ipairs({ "ToggleBag", "ShowNotice", "ShowLootToast", "ShowPatchNotes", "ShowGearCompare", "ToggleCompendium" }) do
+  _origOpeners[k] = rawget(TapCatForever, k)
+end
+'''
+
+def shared_hooks_checked():
+    """every skin hook the shared files call goes through TCF.SkinHook or TCF.SkinTry (a pcall that reports the
+    error), never straight through the skin's table: a skin error must never break the page that called it"""
+    import re, glob
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    bad = []
+    for fn in glob.glob(os.path.join(root, "*.lua")):
+        if os.path.basename(fn).startswith("Skin"): continue
+        for i, line in enumerate(open(fn, encoding="utf-8"), 1):
+            if re.search(r"\b(SKIN|skinActive|S)\.(Panel|Button|ItemCell|GearButton|OnTab|WindowFrame|OnLayout|RoundTab|Scene|EnemySlot|FloatText|AbilityBar|AbilitySlot|CasinoSign|FaireSwitch|ShowcaseBox|Stats)\s*\(", line):
+                bad.append("%s:%d" % (os.path.basename(fn), i))
+    assert not bad, "skin hooks called straight (not through TCF.SkinHook or TCF.SkinTry): " + ", ".join(bad)
+
 def check(seed, load_addon):
-    lua = load_addon()
+    shared_hooks_checked()
+    lua = load_addon(login=False)
+    lua.execute(ORIG)
+    lua.execute('_fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")')
     lua.execute(TOUR + FORGED_ART)
     run(lua, CLASSIC, "classic")
     # the classic tour's failures (what the test stand-in can't do in either look), for the comparison

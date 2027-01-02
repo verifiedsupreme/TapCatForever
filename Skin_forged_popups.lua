@@ -56,18 +56,7 @@ P.fonts = {}
 local function makeFonts()
   if P.fontsMade or not CreateFont then return end
   P.fontsMade = true
-  for k, s in pairs(FONTS) do
-    local name = "TCFForgedPop_" .. k
-    local f = _G[name] or CreateFont(name)
-    F.SetFontFile(f, s[1], s[2], "")
-    local c = C[s[3]] or C.text
-    f:SetTextColor(c[1], c[2], c[3])
-    if s[4] then
-      if f.SetShadowColor then f:SetShadowColor(0, 0, 0, 0.9) end
-      f:SetShadowOffset(1, -1)
-    end
-    P.fonts[k] = name
-  end
+  for k, s in pairs(FONTS) do P.fonts[k] = F.MakeFont("TCFForgedPop_" .. k, s[1], s[2], "", s[3], s[4]) end
 end
 local function setFont(fs, key)
   local n = P.fonts[key]
@@ -176,9 +165,12 @@ local function skinRegion(r, parent)
     end
   end
 end
+-- (like the window's walker in Skin.lua: each frame restyled once; a later walk asks each frame how many regions and
+-- children it has, looks at its regions again only when it has new ones and keeps its list of children until the
+-- count changes, so a walk that finds nothing new makes no tables)
 local function walk(f, root, depth)
   if depth > 40 or type(f) ~= "table" or marked(f, "plain") then return end
-  if not f.__skinned then
+  if not rawget(f, "__skinned") then
     f.__skinned = true
     if F.SkinFrame then F.SkinFrame(f) end
     local kind = f.GetObjectType and f:GetObjectType()
@@ -188,14 +180,24 @@ local function walk(f, root, depth)
     end
   end
   if f.GetRegions then
-    local regs = { f:GetRegions() }
-    for i = 1, #regs do
-      local r = regs[i]
-      if r and not r.__skinned then r.__skinned = true; skinRegion(r, f) end
+    local n = f.GetNumRegions and f:GetNumRegions()
+    if n == nil or n ~= rawget(f, "__fgPopNR") then
+      f.__fgPopNR = n
+      local regs = { f:GetRegions() }
+      for i = 1, #regs do
+        local r = regs[i]
+        if r and not rawget(r, "__skinned") then r.__skinned = true; skinRegion(r, f) end
+      end
     end
   end
   if f.GetChildren then
-    local kids = { f:GetChildren() }
+    local n = f.GetNumChildren and f:GetNumChildren()
+    if n == 0 then return end
+    local kids = rawget(f, "__fgPopKids")
+    if n == nil or not kids or #kids ~= n then
+      kids = { f:GetChildren() }
+      if n ~= nil then f.__fgPopKids = kids end
+    end
     for i = 1, #kids do local k = kids[i]; if k then walk(k, root, depth + 1) end end
   end
 end
@@ -243,9 +245,10 @@ local function styleTitle(f, t, spec)
   local pt, rel, rp, x, y = t:GetPoint(1)
   local own = (rel == nil or rel == f)
   if spec.titleX and own and pt == "TOPLEFT" then t:ClearAllPoints(); t:SetPoint(pt, f, rp or pt, spec.titleX, y or 0) end
-  -- a gold tick before it, like the window's page titles (only for a title placed on the popup itself: one beside an
-  -- icon has the icon)
-  if spec.tick ~= false and (own or spec.tick) then
+  -- a gold tick before it, like the window's page titles: only for a title on the popup's left edge (a centred title
+  -- stays centred, with no tick, and one beside an icon has the icon)
+  local left = pt == "TOPLEFT" or pt == "LEFT"
+  if spec.tick == true or (spec.tick == nil and own and left) then
     local parent = t.GetParent and t:GetParent() or f
     local tick = parent:CreateTexture(nil, "OVERLAY", nil, 1)
     tick:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 1)
@@ -345,13 +348,8 @@ function P.Skin(f, spec)
       return a, b, c
     end
   end
-  if f.GetScript and f.SetScript then
-    local old = f:GetScript("OnShow")
-    f:SetScript("OnShow", function(self, ...)
-      if old then old(self, ...) end
-      walkSoon(self)
-    end)
-  end
+  -- (HookScript: a handler the popup or another addon added with HookScript stays)
+  if f.HookScript then f:HookScript("OnShow", function(self) walkSoon(self) end) end
   return f
 end
 
@@ -397,7 +395,21 @@ local POPUPS = {
       end
     end
   end },
-  TapCatForeverFaireReveal = { },
+  -- (by day, the haul and the Faire's deals: Collect is a taller button here, so the odds and the summary over it
+  -- move up clear of it, after each deal's layout; its label without the game font's shadow, which shows as a ghost
+  -- beside Inter)
+  TapCatForeverFaireReveal = { after = function(f)
+    -- (at night: the Forged panel with its violet glow and the motes, without the tent's velvet curtains)
+    local d = f.night
+    if d and not d.fgPlain then
+      d.fgPlain = true
+      for i = 1, 2 do local c = d["curtain" .. i]; if c then c:Hide(); c.Show = c.Hide end end
+    end
+    if not (f.odds and f.collect) then return end
+    local l = f.collect.label
+    if l and l.SetShadowOffset then l:SetShadowOffset(0, 0) end
+    if not f.nightOn then f.odds:ClearAllPoints(); f.odds:SetPoint("BOTTOM", 0, 62) end
+  end },
   TapCatForeverDungeonReward = { },
   TapCatForeverQuartermaster = { },
   TapCatForeverDiscord = { tick = false, primary = { "claim" } },
@@ -405,11 +417,42 @@ local POPUPS = {
   TapCatForeverDyeVat = { },
   TapCatForeverFeedback = { },
   TapCatForeverCompanions = { },
-  TapCatForeverHall = { },
-  TapCatForeverCommissions = { },
-  TapCatForeverForge = { },
+  -- (the footnote's two lines of Inter need more room than the game font's: it goes under the milestone cards and
+  -- the popup grows to hold it, with a little air between its lines)
+  TapCatForeverHall = { extra = function(f)
+    local m = f.miles and f.miles[1]
+    if not (f.foot and m) then return end
+    f:SetHeight((f:GetHeight() or 486) + 30)
+    f.foot:ClearAllPoints(); f.foot:SetPoint("TOP", f, "TOP", 0, -(364 + 92 + 12))
+    if f.foot.SetSpacing then f.foot:SetSpacing(2) end
+  end },
+  TapCatForeverCommissions = { extra = function(f)
+    for _, fs in ipairs({ f.help, f.shopView and f.shopView.help }) do
+      if fs and fs.SetSpacing then fs:SetSpacing(2) end
+    end
+  end },
+  -- (the Forge's page buttons: underline tabs, as the Commissions' are, the chosen one white over a gold line; the
+  -- page greys out the chosen one, so each stays clickable here and a click on the chosen one does nothing)
+  TapCatForeverForge = { extra = function(f)
+    if not (f.tabs and f.Refresh) or f.fgTabs then return end
+    f.fgTabs = true
+    for _, b in ipairs(f.tabs) do
+      local click = b.GetScript and b:GetScript("OnClick")
+      if click then b:SetScript("OnClick", function(self, ...) if self.key ~= f.page then return click(self, ...) end end) end
+    end
+    local raw = f.Refresh
+    f.Refresh = function(self, ...)
+      local r = raw(self, ...)
+      for _, b in ipairs(self.tabs) do
+        b:SetEnabled(true)
+        if b.key == self.page then b:LockHighlight() else b:UnlockHighlight() end
+      end
+      return r
+    end
+    if f.IsShown and f:IsShown() then f:Refresh() end
+  end },
   TapCatForeverTitles = { },
-  TapCatForeverWelcomeBack = { },
+  TapCatForeverWelcomeBack = { primary = { "collect" } },
   TapCatForeverCompanionTreats = { },
   TapCatForeverChessPrompt = { small = true, title = false, primary = { "yes" } },
   TapCatForeverDeathRollPrompt = { small = true, title = false, primary = { "yes" } },
@@ -422,15 +465,20 @@ P.POPUPS = POPUPS
 -- the notices and loot lines are small frames that come and go: walked (fonts) after each one, never framed
 local LINES = { TapCatForeverLootToasts = true, TapCatForeverNotices = true }
 
+-- the notices and loot lines: every new line walked (the walk finds only what is new)
+local function skinLines(name)
+  local f = rawget(_G, name)
+  if type(f) ~= "table" then return end
+  if not f.fgPopup then f.fgPopup = true; makeFonts() end
+  walk(f, f, 0)
+end
+-- every popup made so far and not yet restyled (the frames come from the openers below)
 local function scan()
   for name, spec in pairs(POPUPS) do
-    local f = rawget(_G, name)
-    if type(f) == "table" then
-      if LINES[name] then
-        if f.fgPopup then walkSoon(f) else f.fgPopup = true; makeFonts(); walk(f, f, 0) end
-      elseif not f.fgPopup then
-        safeSkin(f, spec)
-      end
+    if LINES[name] then skinLines(name)
+    else
+      local f = rawget(_G, name)
+      if type(f) == "table" and not f.fgPopup then safeSkin(f, spec) end
     end
   end
 end
@@ -454,17 +502,31 @@ local OPENERS = {
   "ToggleQuartermaster", "ShowDiscord", "ShowPartyProfile", "CreateDyeVatWindow", "ToggleDyeVat", "ShowFeedback",
   "CreateCompanionWindow", "ToggleCompanions", "CreateHallWindow", "ToggleHall", "CreateCommissionWindow",
   "ToggleCommissions", "CreateForge", "ToggleForge", "OpenTitlePicker", "ShowWelcomeBack", "ShowLootToast", "ShowNotice",
-  "ShowGearCompare",
 }
-local function pack(...) return { n = select("#", ...), ... } end
+-- (the openers that come often only look at their own lines; the others look for any popup not yet restyled)
+local LINE_OF = { ShowLootToast = "TapCatForeverLootToasts", ShowNotice = "TapCatForeverNotices" }
+-- (a popup that lays itself out afresh each time it opens: its spec's after(f) runs once that is done)
+local AFTER_OF = { PlayFaireReveal = "TapCatForeverFaireReveal" }
+local function after(name, ...)
+  if TCF.skinActive == F then
+    local own = LINE_OF[name]
+    if own then skinLines(own) else scan() end
+    local an = AFTER_OF[name]
+    local af = an and rawget(_G, an)
+    if type(af) == "table" and POPUPS[an].after then
+      local ok, e = pcall(POPUPS[an].after, af)
+      if not ok then P.errors[#P.errors + 1] = an .. ": " .. tostring(e) end
+    end
+  end
+  return ...
+end
 local function wrap(name)
   local raw = rawget(TCF, name)
   if type(raw) ~= "function" or P.wrapped[name] == raw then return end
+  -- (the answers pass straight through: no table per call)
   local w = function(...)
     on()
-    local r = pack(raw(...))
-    if TCF.skinActive == F then scan() end
-    return unpack(r, 1, r.n)
+    return after(name, raw(...))
   end
   TCF[name] = w
   P.wrapped[name] = w
@@ -596,7 +658,9 @@ local function tipShown(tt)
   end
   TIP.changed = false
   tipFonts(tt)
-  -- the box sized itself with the old fonts: once more with ours
+  -- the box sized itself with the old fonts: once more with ours. (The lines get our fonts as they are added, in
+  -- the AddLine hooks, so this second Show, which other addons' Show hooks also see, only happens for a line set
+  -- another way, such as the first line by SetText.)
   if TIP.changed then TIP.busy = true; pcall(tt.Show, tt); TIP.busy = false end
 end
 P.TipShown = tipShown
@@ -622,7 +686,14 @@ local function compareTips()
     if tt and not tt.fgOwnTip then
       tt.fgOwnTip = true
       tipStyle(tt); tipFonts(tt)
-      if hooksecurefunc then hooksecurefunc(tt, "Show", function(self) TIP.on[self] = nil; tipStyle(self); tipFonts(self) end) end
+      -- (like GameTooltip: a box that sized itself with the old fonts sizes itself once more with ours)
+      if hooksecurefunc then hooksecurefunc(tt, "Show", function(self)
+        if TIP.busy then return end
+        TIP.on[self] = nil; tipStyle(self)
+        TIP.changed = false
+        tipFonts(self)
+        if TIP.changed then TIP.busy = true; pcall(self.Show, self); TIP.busy = false end
+      end) end
     end
   end
 end
@@ -766,15 +837,16 @@ function P.Install()
   P.installed = true
   P.wrapped = P.wrapped or {}
   for _, name in ipairs(OPENERS) do wrap(name) end
-  -- the compare boxes come with the gear tooltips
+  -- the compare boxes come with the gear tooltips (on every hover: only they are looked at)
   do
-    local raw = P.wrapped.ShowGearCompare and TCF.ShowGearCompare
-    if raw then
-      TCF.ShowGearCompare = function(...)
-        local r = pack(raw(...))
+    local raw = rawget(TCF, "ShowGearCompare")
+    if type(raw) == "function" and not P.wrapped.ShowGearCompare then
+      local function done(...)
         if TCF.skinActive == F then compareTips() end
-        return unpack(r, 1, r.n)
+        return ...
       end
+      TCF.ShowGearCompare = function(...) return done(raw(...)) end
+      P.wrapped.ShowGearCompare = TCF.ShowGearCompare
     end
   end
   if GameTooltip then hookTooltip(GameTooltip) end

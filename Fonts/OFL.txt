@@ -1,4 +1,4 @@
-Inter (Fonts/Inter-*.otf, Fonts/InterDisplay-*.otf)
+Inter (Fonts/Inter-*.ttf, Fonts/InterDisplay-*.ttf: the release's OpenType files, tools/fonts_src/, converted to TrueType by tools/make_skin_forged_fonts.py)
 Copyright (c) 2016-2023 The Inter Project Authors (https://github.com/rsms/inter)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

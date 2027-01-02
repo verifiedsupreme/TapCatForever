@@ -10,6 +10,8 @@
 -- The hooks' contract, for page code (every one of them does nothing in classic):
 --   TCF.SkinHook("Name", ...)      calls the skin's hooks.Name (or its Name field) with the arguments. A skin error
 --                                  is reported (the game's error frame) and never breaks the page that called it.
+--                                  Every hook in the shared files goes through it (or TCF.SkinTry, for a helper with
+--                                  its own classic code to fall back on when the skin's part fails).
 --   TCF:SkinMark(frame, "kind")    says what a frame is where it is made, so a skin doesn't have to guess it from
 --                                  its text or its textures: "primary" (a page's main action), "close" (a close
 --                                  button), "plain" (leave this frame and what is in it as it is).
@@ -116,6 +118,18 @@ function TCF.SkinHook(name, ...)
   local ok, a, b, c = pcall(h, ...)
   if not ok then TCF:SkinError(name, a); return end
   return a, b, c
+end
+
+-- TCF.SkinTry("Name", ...): the same, for a helper that has its own classic code to fall back on: true (and the hook's
+-- answers) when the skin's hook ran without an error, false when there is none or it failed (the error is reported)
+function TCF.SkinTry(name, ...)
+  local s = TCF.skinActive
+  if not s or s == CLASSIC then return false end
+  local h = (s.hooks and s.hooks[name]) or s[name]
+  if type(h) ~= "function" then return false end
+  local ok, a, b, c = pcall(h, ...)
+  if not ok then TCF:SkinError(name, a); return false end
+  return true, a, b, c
 end
 
 -- TCF:SkinMark(frame, kind[, on]): what the frame is, said where it is made (see the top of this file). Returns the

@@ -55,7 +55,7 @@ local P = F.pages
 -- the classic blue progress bar (skills, reputation, achievements under way) in the Forged gold; the bright "done"
 -- greens a touch softer. Health bars and the other colours that carry game information are kept.
 local BAR_GOLD = { 0.76, 0.58, 0.28 }
-local BAR_DONE = { 0.36, 0.68, 0.34 }
+local BAR_DONE = { 0.30, 0.50, 0.31 }   -- (a quiet sage: done, without a bright green next to the gold bars)
 local function mapBar(r, g, b)
   if not (r and g and b) then return r, g, b end
   if b >= 0.85 and r <= 0.42 and g <= 0.75 then return BAR_GOLD[1], BAR_GOLD[2], BAR_GOLD[3] end
@@ -299,6 +299,13 @@ local function achRow(f)
   end
   local r, g, b = f:GetBackdropBorderColor()
   if near(r, g, b, 1, 0.82, 0.2) then rawBorder(f, C.goldDim, 1) end
+  -- an Achievements row (488 x 46, placed by its top left corner): it reaches the page's right edge, in line with
+  -- the Account / This class buttons over it, in the full and the compact window alike
+  local pt, rel = f:GetPoint(1)
+  local w, h = tonumber(f:GetWidth() or nil), tonumber(f:GetHeight() or nil)
+  if pt == "TOPLEFT" and rel and w and h and math.abs(w - 488) < 1 and math.abs(h - 46) < 1 then
+    f:SetPoint("RIGHT", rel, "RIGHT", -16, 0)
+  end
 end
 
 ---------------------------------------------------------------- the walker's additions
@@ -351,18 +358,8 @@ local OWN = {
 local baseActivate = F.Activate
 function F:Activate()
   baseActivate(self)
-  if CreateFont then
-    for k, spec in pairs(OWN) do
-      local name = "TCFForgedP_" .. k
-      local f = _G[name] or CreateFont(name)
-      F.SetFontFile(f, spec[1], spec[2], spec[3] or "")
-      local c = C[spec[4]] or C.text
-      f:SetTextColor(c[1], c[2], c[3])
-      if spec[5] then if f.SetShadowColor then f:SetShadowColor(0, 0, 0, 0.9) end; f:SetShadowOffset(1, -1) else f:SetShadowOffset(0, 0) end
-      F.own[k] = name
-    end
-  else
-    for k in pairs(OWN) do F.own[k] = F.own[k] or "GameFontHighlight" end
+  for k, spec in pairs(OWN) do
+    F.own[k] = F.MakeFont("TCFForgedP_" .. k, spec[1], spec[2], spec[3] or "", spec[4], spec[5]) or F.own[k] or "GameFontHighlight"
   end
   P.WrapLater()
 end
@@ -462,7 +459,12 @@ function P.Strip(win)
   if not s or s.fgDone then return end
   s.fgDone = true
   local card = CreateFrame("Frame", nil, s, TCF.UI.BT)
-  card:SetPoint("TOPLEFT", -8, 5); card:SetPoint("BOTTOMRIGHT", 8, 0)
+  -- (its sides in line with the page panel's over it; its words and its XP line inside it)
+  local panel = win.parts and win.parts.right
+  card:SetPoint("TOP", s, "TOP", 0, 5); card:SetPoint("BOTTOM", s, "BOTTOM", 0, 0)
+  if panel then card:SetPoint("LEFT", panel, "LEFT", 0, 0); card:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+  else card:SetPoint("LEFT", s, "LEFT", -8, 0); card:SetPoint("RIGHT", s, "RIGHT", 8, 0) end
+  s.fgCard = card
   if card.SetBackdrop then
     card:SetBackdrop(F.backdrops.hair); card:SetBackdropColor(0.035, 0.037, 0.042, 1); card:SetBackdropBorderColor(C.line[1], C.line[2], C.line[3], 1)
   end
@@ -471,11 +473,11 @@ function P.Strip(win)
   local hov = Tex(card, "ARTWORK", 0, A .. "fade_right", C.gold, 0.08); hov:SetPoint("TOPLEFT", 3, -1); hov:SetPoint("BOTTOMLEFT", 3, 1); hov:SetWidth(200); hov:Hide()
   s:HookScript("OnEnter", function() hov:Show(); rawBorder(card, C.lineHi, 1) end)
   s:HookScript("OnLeave", function() hov:Hide(); rawBorder(card, C.line, 1) end)
-  if s.lvl then F.SkinFontString(s.lvl); SetFont(s.lvl, "stripLvl"); s.lvl:ClearAllPoints(); s.lvl:SetPoint("TOPLEFT", 4, -1) end
-  if s.power then F.SkinFontString(s.power); SetFont(s.power, "stripPow"); s.power:ClearAllPoints(); s.power:SetPoint("TOPRIGHT", -4, -1) end
+  if s.lvl then F.SkinFontString(s.lvl); SetFont(s.lvl, "stripLvl"); s.lvl:ClearAllPoints(); s.lvl:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -6) end
+  if s.power then F.SkinFontString(s.power); SetFont(s.power, "stripPow"); s.power:ClearAllPoints(); s.power:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -6) end
   local xp = s.xp
   if xp then
-    xp:ClearAllPoints(); xp:SetPoint("BOTTOMLEFT", 4, 6); xp:SetPoint("BOTTOMRIGHT", -4, 6); xp:SetHeight(5)
+    xp:ClearAllPoints(); xp:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 12, 6); xp:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 6); xp:SetHeight(5)
   end
 end
 
@@ -484,12 +486,78 @@ end
 function P.WrapLater()
   if P.wrapped then return end
   P.wrapped = true
+  -- the Cat family view makes its rows as it fills them (after the window's walk): each refresh restyles the new
+  -- ones (the walk only looks at what is new)
+  local U = TCF.UI
+  local fam = U and U.CatFamilyView
+  if fam then
+    U.CatFamilyView = function(...)
+      local f = fam(...)
+      local raw = type(f) == "table" and f.Refresh
+      if raw then
+        f.Refresh = function(self, ...)
+          local r = raw(self, ...)
+          if TCF.skinActive == F then TCF:SkinApply(self) end
+          return r
+        end
+      end
+      return f
+    end
+  end
+  -- the Leaderboard: your own row as a selected row (a lighter dark fill and a gold bar on its left, like the
+  -- sidebar's page), not a gold wash; the names keep their class colours
+  -- the Cat family banner over the party games: the window's close glyph in place of its "x"
+  local ban = U and U.InviteBanner
+  if ban then
+    U.InviteBanner = function(...)
+      local h = ban(...)
+      local x = type(h) == "table" and h.x
+      if TCF.skinActive == F and x and not x.fgClose then
+        if x.label then x.label:Hide() end
+        pcall(F.SkinClose, x)
+        if x.SetSize then x:SetSize(16, 16) end
+      end
+      return h
+    end
+  end
+  local B = U and U.Builders
+  local lb = B and B.leaderboard
+  if lb then
+    B.leaderboard = function(page, win, ...)
+      local r = lb(page, win, ...)
+      if TCF.skinActive == F and type(page) == "table" then pcall(P.LeaderRows, page) end
+      return r
+    end
+  end
   local show = TCF.ShowPatchNotes
   if show then
     TCF.ShowPatchNotes = function(self, ...)
       local r = show(self, ...)
       if TCF.skinActive == F then pcall(P.NotesScroll, self.patchNotes) end
       return r
+    end
+  end
+end
+
+function P.LeaderRows(page)
+  -- (the footnote: a little air between its lines)
+  if page.note and page.note.SetSpacing then page.note:SetSpacing(2) end
+  for _, row in ipairs(page.rows or {}) do
+    local hl = row.hl
+    if hl and not hl.fgSel then
+      hl.fgSel = true
+      hl:SetColorTexture(C.cardHi[1], C.cardHi[2], C.cardHi[3], 1)
+      local bar = hl:GetParent():CreateTexture(nil, "BORDER")
+      bar:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 1)
+      bar:SetPoint("TOPLEFT", hl, "TOPLEFT"); bar:SetPoint("BOTTOMLEFT", hl, "BOTTOMLEFT"); bar:SetWidth(2)
+      -- (the bar shows and hides with the fill)
+      local show = hl.Show
+      hl.Show = function(self) bar:Show(); return show(self) end
+      local hide = hl.Hide
+      hl.Hide = function(self) bar:Hide(); return hide(self) end
+      local shown = hl.SetShown
+      hl.SetShown = function(self, on) bar:SetShown(on and true or false); return shown(self, on) end
+      bar:SetShown(hl:IsShown() and true or false)
     end
   end
 end
