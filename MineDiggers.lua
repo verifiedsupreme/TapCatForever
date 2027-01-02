@@ -457,6 +457,7 @@ function TCF:MineDigAwayAdd(sv, before, blocks, goods)
 end
 -- (1.9.1 review) a long stretch while you play (the window closed 2 hours or more): WelcomeBack.lua's snapshot keeps
 -- their tally when the window closes (MineDigAwaySnap), and when it opens their work since goes on the card the same way
+-- ((1.9.4) the card no longer shows for a stretch in play, only after a login, so this snapshot is unused for now)
 function TCF:MineDigAwaySnap()
   local sv = self.db and self.db.mine
   if type(sv) ~= "table" or type(sv.dig) ~= "table" then return nil end

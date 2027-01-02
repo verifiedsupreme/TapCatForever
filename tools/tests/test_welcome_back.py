@@ -175,23 +175,20 @@ def check(seed, load_addon):
       return { shown = shown, due = due, shown2 = shown2, gone = T.db.away == nil }
     ''')
     ck(not r.shown and not r.due and not r.shown2 and r.gone, "a short stretch or a /reload shows no card")
-    # 5. a long while with the window closed in play (2 hours or more): the card, with what changed since
+    # 5. (1.9.4) a long while with the window closed in play: no card any more (only after a login), and the
+    #    chests from that time showed as notices when they dropped
     r = lua.execute(r'''
       local T = TapCatForever
       T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
       T.db.away.from = time() - 3 * 3600
       T:AwardChest("heroic", "Test")
-      T:AwardChest("heroic", "Test")
       T.window:Show(); local shown = T:AwayWindowOpened()
       local f = TapCatForeverWelcomeBack
-      local chests
-      for _, lf in ipairs(f.lines) do if lf:IsShown() and lf.key == "new" then chests = lf.text:GetText() end end
-      if f:IsShown() then f:Hide() end
-      return { shown = shown, chests = chests }
+      local up = f ~= nil and f:IsShown()
+      if up then f:Hide() end
+      return { shown = shown, up = up, gone = T.db.away == nil }
     ''')
-    import re
-    plain = re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", r.chests or "")
-    ck(r.shown and plain == "You got 2 Heroic Caches.", "a long stretch in play shows its chests: %s" % plain)
+    ck(not r.shown and not r.up and r.gone, "a long stretch in play shows no card")
     # 6. one call feeds the card (auto fishing, the mine's diggers): rows add up, the window open says no;
     #    the card merges them into its lines; with nothing to claim its one button says OK; an empty row is
     #    nothing worth saying, so no card

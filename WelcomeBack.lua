@@ -10,8 +10,9 @@
 -- claimed: a row that says so (row.wait, or a Claim row no collector knows) gets one grey line instead.
 -- The X closes it and claims nothing.
 --
--- When it shows: the first time you open the TapCatForever window after logging in (5 minutes or more
--- after the game last ran), or after the window has been closed for 2 hours or more while you play.
+-- When it shows: only the first time you open the TapCatForever window after logging in, and only when
+-- the game last ran 30 minutes or more before. (1.9.4) It no longer shows while you play, however long the
+-- window was closed: players found a card on every opening annoying.
 -- Never on its own at login, never while the welcome tour is up, and never twice for the same stretch:
 -- whatever it showed is gone once the window has opened. With nothing to say it doesn't show at all.
 --
@@ -29,8 +30,7 @@
 local ADDON, TCF = ...
 local floor, max, min = math.floor, math.max, math.min
 
-TCF.AWAY_MIN = 5 * 60          -- a login after this long away makes the card due
-TCF.AWAY_LONG = 2 * 3600       -- the window closed this long while playing does too
+TCF.AWAY_MIN = 30 * 60         -- a login after this long away makes the card due (the only way it is due, 1.9.4)
 TCF.AWAY_HEARTBEAT = 15        -- seconds between notes of "the game is running" (db.awaySeen)
 TCF.AWAY_CARD_LINES = { full = 6, compact = 5 }   -- (1.9.2) the most summary lines on the card
 
@@ -437,8 +437,7 @@ end
 function TCF:AwayDue()
   local a = self.db and store(self)
   if not a then return false end
-  local long = (now() - (tonumber(a.from) or now())) >= TCF.AWAY_LONG
-  return (a.due or long) and true or false
+  return a.due and true or false
 end
 
 -- another popup over the window (What's new, the Discord invite): the card waits until it is closed
@@ -490,7 +489,6 @@ function TCF:AwayWindowOpened()
   if self:AwayDue() then
     self.awayFilling = true
     local ok, err = pcall(function()
-      if not a.due then addSince(self, self.awaySnap) end   -- a long stretch in play: what changed since the window closed
       addNow(self)
     end)
     self.awayFilling = nil

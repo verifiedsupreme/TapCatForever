@@ -335,7 +335,7 @@ def check(seed, load_addon):
       for i = #printed, 1, -1 do printed[i] = nil end
       T:ProfessionsTick(true)
       for _, p2 in ipairs(printed) do ck(not p2:find("While you were away your diggers", 1, true), "no line when no time passed") end
-      -- (1.9.1 review) three hours of play with the window closed: their work since it closed is on the card too
+      -- (1.9.4) three hours of play with the window closed: no card (it only comes after a login); the cart keeps their work
       T.window:Hide()
       T.db.away = nil
       T:MineDigTake()
@@ -346,12 +346,7 @@ def check(seed, load_addon):
       now = now + 3 * 3600
       if T.welcome then T.welcome:Hide() end   -- (a new account's tour comes before any card)
       local shown = T:AwayWindowOpened()
-      local dr
-      for _, r in ipairs(T.welcomeBack and T.welcomeBack.shownRows or {}) do if r.key == "minediggers" then dr = r end end
-      local dt = dr and T.AwayRowText(dr) or ""
-      ck(shown and dr and dt:find("^Your diggers brought up [%d,]+ ") and dt:find("They dug [%d,]+ blocks in the Copper Seams", 1) and not dt:find("(dug)", 1, true),
-        "a long stretch in play: the diggers' row: " .. dt)
-      say("card", dt)
+      ck(not shown and not (T.welcomeBack and T.welcomeBack:IsShown()), "a long stretch in play: no card")
       if T.welcomeBack then T.welcomeBack:Hide() end
       -- (1.9.1 review) a short logout makes no card: what they dug goes in the log
       T:MineDigTake()
