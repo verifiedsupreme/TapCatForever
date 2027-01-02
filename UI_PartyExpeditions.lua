@@ -231,6 +231,7 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
       slot.chance:SetText(string.format("%d%% success", floor(g.chance / 10 + 0.5)))
       slot.claim:SetText(left > 0 and "Call back" or "Claim")
       slot.claim:SetEnabled(true)
+      if TCF.SkinMark then TCF:SkinMark(slot.claim, "primary", left <= 0) end   -- (look test: Claim is the main action, Skin.lua)
     end
     -- the invite
     local x, out = GX.inv, GX.out

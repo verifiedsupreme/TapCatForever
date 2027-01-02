@@ -33,6 +33,8 @@ local GOLD_HEX = "e2bf72"
 local HAIR = "\226\128\138"
 local function Spaced(s, thin)
   s = tostring(s or ""):upper()
+  -- (the game's own font, standing in while ours can't load, has no hair space: plain capitals then)
+  if F.fontFallback then return s end
   local sep = thin and HAIR or (HAIR .. HAIR)
   local out = {}
   for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do out[#out + 1] = ch end
@@ -91,21 +93,75 @@ local OWN = {
 F.fonts = {}      -- GameFont* name -> our font object's name (the shared Text helper and the walker use it)
 F.own = {}        -- our own fonts by key
 
-local function makeFont(key, spec, fallback)
-  local name = "TCFForged_" .. key
-  -- (a client without CreateFont, such as a test stand-in, keeps WoW's own fonts)
-  if not CreateFont then return fallback end
+-- SetFont answers false when the file can't be read: a font file the client hasn't seen yet (files added to an addon
+-- are only found after the game restarts), or a broken one. An error counts as false too.
+local function trySetFont(f, path, size, flags)
+  if type(path) ~= "string" or path == "" then return false end
+  local ok, r = pcall(f.SetFont, f, path, size, flags)
+  return ok and r ~= false
+end
+F.trySetFont = trySetFont
+-- the game's own font file for a stand-in: the font object's (GameFontNormal for ours), else the client's default
+local function gameFontPath(obj)
+  local g = type(obj) == "string" and _G[obj] or obj
+  local p = g and g.GetFont and g:GetFont()
+  if type(p) == "string" and p ~= "" then return p end
+  return STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+end
+F.gameFontPath = gameFontPath
+-- F.SetFontFile(obj, file, size, flags[, gameObj]): a font object or font string in one of our fonts (file: "Inter-Bold"
+-- or a full path); when the file can't be read, the game's font (gameObj's, GameFontNormal's by default) at the same
+-- size, so no text is ever blank. Returns true when our own file was read. The other Forged files use it too.
+function F.SetFontFile(f, file, size, flags, gameObj)
+  if not (f and f.SetFont) then return false end
+  flags = flags or ""
+  local path = (type(file) == "string" and file:find("\\", 1, true)) and file or (FONT .. tostring(file) .. ".otf")
+  if trySetFont(f, path, size, flags) then return true end
+  F.fontFallback = true
+  if not trySetFont(f, gameFontPath(gameObj or "GameFontNormal"), size, flags)
+     and not trySetFont(f, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, flags) then
+    local g = _G[gameObj or "GameFontNormal"]
+    if g and f.SetFontObject then pcall(f.SetFontObject, f, g) end
+  end
+  return false
+end
+-- F.MakeFont(name, file, size, flags, colour, shadow[, gameObj]): a named font object (CreateFont) in one of our
+-- fonts, with the game's font standing in when ours can't be read. Returns its name, or nil without CreateFont.
+function F.MakeFont(name, file, size, flags, colour, shadow, gameObj)
+  if not CreateFont then return nil end
   local f = _G[name] or CreateFont(name)
-  f:SetFont(FONT .. spec[1] .. ".otf", spec[2], spec[3] or "")
-  local c = C[spec[4]] or C.text
-  f:SetTextColor(c[1], c[2], c[3])
-  if spec[5] then
+  if not f then return nil end
+  F.SetFontFile(f, file, size, flags, gameObj)
+  local c = (type(colour) == "table" and colour) or C[colour or "text"] or C.text
+  if f.SetTextColor then f:SetTextColor(c[1], c[2], c[3]) end
+  if shadow then
     if f.SetShadowColor then f:SetShadowColor(0, 0, 0, 0.9) end
-    f:SetShadowOffset(1, -1)
-  else
+    if f.SetShadowOffset then f:SetShadowOffset(1, -1) end
+  elseif f.SetShadowOffset then
     f:SetShadowOffset(0, 0)
   end
   return name
+end
+local function makeFont(key, spec, fallback, gameObj)
+  -- (a client without CreateFont, such as a test stand-in, keeps WoW's own fonts)
+  return F.MakeFont("TCFForged_" .. key, spec[1], spec[2], spec[3] or "", spec[4], spec[5], gameObj) or fallback
+end
+-- our files couldn't be read (they are found after the game restarts): any of the look's font objects still without a
+-- font (made by the other Forged files with a plain SetFont) gets the game's, so no text is blank. Runs once when the
+-- window is built and again on a tab change, only in that case.
+function F.FixFonts()
+  if not F.fontFallback then return end
+  local gp = gameFontPath("GameFontNormal")
+  for k, v in pairs(_G) do
+    if type(k) == "string" and k:sub(1, 9) == "TCFForged" and type(v) == "table" and v.GetFont and v.SetFont then
+      local ok, p = pcall(v.GetFont, v)
+      if ok and not p then trySetFont(v, gp, 12, "") end
+    end
+  end
+  if not F.fontNoticeShown and TCF.Print then
+    F.fontNoticeShown = true
+    TCF:Print("The Forged look's fonts load after the game restarts. Until then it uses the game's font.", true)
+  end
 end
 
 ---------------------------------------------------------------- backdrops (the shared tables are changed in place, so
@@ -119,8 +175,9 @@ local BD_DIALOG = { bgFile = A .. "metal", edgeFile = A .. "edge_win", tile = tr
 F.backdrops = { panel = BD_PANEL, hair = BD_HAIR, dialog = BD_DIALOG }
 
 function F:Activate()
-  for k, spec in pairs(SPECS) do F.fonts[k] = makeFont(k, spec, k) end
-  for k, spec in pairs(OWN) do F.own[k] = makeFont(k, spec, "GameFontHighlight") end
+  F.fontFallback = nil
+  for k, spec in pairs(SPECS) do F.fonts[k] = makeFont(k, spec, k, k) end
+  for k, spec in pairs(OWN) do F.own[k] = makeFont(k, spec, "GameFontHighlight", spec[3] == "OUTLINE" and "NumberFontNormal" or "GameFontNormal") end
   local U = TCF.UI
   if U then
     local function copy(dst, src)
@@ -258,9 +315,15 @@ BTN_SET.cta = { "cta", "ctaHi", "btnOff" }; BTN_SET.ctaSmall = { "ctaSmall", "ct
 BTN_SET.ctaLarge = { "ctaLarge", "ctaLargeHi", "btnLargeOff" }
 local CTA_OF = { btn = "cta", btnSmall = "ctaSmall", btnLarge = "ctaLarge", btnHuge = "ctaLarge" }
 -- the label's fonts for the button's size (b.fgSize) and kind: dark on gold for the main action
+-- a page's main action: marked where the page makes it (TCF:SkinMark(b, "primary"), or b.tcfPrimary = true)
+local function isPrimary(b)
+  local m = rawget(b, "tcfMarks")
+  if m and m.primary then return true end
+  return rawget(b, "tcfPrimary") == true
+end
 local function applyFonts(b)
   local base = b.fgSize or "btn"
-  local set = (b.fgPrimary and not b.fgTab and not (b.IsEnabled and not b:IsEnabled())) and CTA_OF[base] or base
+  local set = (isPrimary(b) and not b.fgTab and not (b.IsEnabled and not b:IsEnabled())) and CTA_OF[base] or base
   if b.fgSet == set then return end
   b.fgSet = set
   local s = BTN_SET[set] or BTN_SET.btn
@@ -276,7 +339,7 @@ local function edgeShown(e, top, bottom, sides)
 end
 function F.ButtonState(b)
   local on = not (b.IsEnabled and not b:IsEnabled())
-  local sel, tab, cta = b.fgSelected, b.fgTab, b.fgPrimary and not b.fgTab and on
+  local sel, tab, cta = b.fgSelected, b.fgTab, isPrimary(b) and not b.fgTab and on
   applyFonts(b)
   local n = b.GetNormalTexture and b:GetNormalTexture()
   if n then
@@ -342,28 +405,22 @@ function F.StyleButton(b)
   b.SetEnabled = function(self, v) if v then self:Enable() else self:Disable() end end
   b.fgButton = true
 end
--- a page's main action (the one the eye should land on) keeps a gold edge
-local PRIMARY = { "^Equip best", "^Open", "^Join", "^Claim", "^Start", "^Craft all", "^Choose", "^Spin", "^Deal", "^Browse",
-                  "^Upgrade ", "^New game", "^Train all" }
-local function isPrimary(t)
-  if type(t) ~= "string" then return false end
-  t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
-  for _, p in ipairs(PRIMARY) do if t:find(p) then return true end end
-  return false
-end
 function F.Button(parent, txt, w, h)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(w, h)
   F.StyleButton(b)
-  local rawText = b.SetText
-  b.SetText = function(self, t)
-    rawText(self, t)
-    local p = isPrimary(t)
-    if p ~= (self.fgPrimary or false) then self.fgPrimary = p or nil; F.ButtonState(self) end
-  end
   b:SetText(txt)
   F.ButtonState(b)
   return b
+end
+-- TCF:SkinMark(frame, kind, on) (Skin.lua): "primary" makes a dark button the gold main action (while it is enabled),
+-- "close" makes a close button our X
+function F.Mark(f, kind, on)
+  if kind == "primary" then
+    if rawget(f, "fgButton") then f.fgSet = nil; F.ButtonState(f) end
+  elseif kind == "close" and on and not rawget(f, "fgClose") then
+    F.SkinClose(f)
+  end
 end
 
 -- a gear slot / item square: a hairline in the item's quality colour, a soft gold edge under the mouse
@@ -378,10 +435,13 @@ end
 F.ItemCell = F.GearButton
 
 ---------------------------------------------------------------- the walker: what the helpers didn't make
-local UPPER_PATHS = {}
+-- a texture's file as a lower-case path with backslashes; newer clients answer GetTexture with a file number, so the
+-- path is asked for first (GetTextureFilePath), and a number is kept only when there is no path. Only ever compared
+-- with the tables below: a texture we don't know is left as it is.
 local function pathOf(t)
-  local p = t.GetTexture and t:GetTexture()
-  if type(p) == "string" then return p:lower():gsub("/", "\\") end
+  local p = t.GetTextureFilePath and t:GetTextureFilePath()
+  if type(p) ~= "string" then p = t.GetTexture and t:GetTexture() end
+  if type(p) == "string" then return (p:lower():gsub("/", "\\")) end
   return p
 end
 local SEL_PATHS = { ["interface\\buttons\\checkbuttonhilight"] = true }
@@ -471,7 +531,10 @@ function F.SkinRegion(r, parent)
   if kind ~= "Texture" then return end
   local p = pathOf(r)
   if not p then return end
-  if SEL_PATHS[p] then
+  if CLOSE_PATHS[p] == "n" and parent and rawget(parent, "fgClose") == nil and not TCF.SkinMarked(parent, "plain")
+     and parent.GetObjectType and parent:GetObjectType() == "Button" and parent.GetNormalTexture and parent:GetNormalTexture() == r then
+    F.SkinClose(parent)
+  elseif SEL_PATHS[p] then
     r:SetTexture(A .. "sel_sq"); r:SetVertexColor(C.goldHi[1], C.goldHi[2], C.goldHi[3], 1)
   elseif HOVER_PATHS[p] then
     r:SetTexture(A .. "hover_sq"); r:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.8)
@@ -521,10 +584,24 @@ local function skinEdit(e)
 end
 
 local function skinClose(b)
+  if not (b and b.SetNormalTexture) or rawget(b, "fgClose") then return end
+  b.fgClose = true
   local n = stateTex(b, "SetNormalTexture", "GetNormalTexture", C.muted, 1, "i_close")
   local p = stateTex(b, "SetPushedTexture", "GetPushedTexture", C.gold, 1, "i_close")
   local h = stateTex(b, "SetHighlightTexture", "GetHighlightTexture", C.goldHi, 0.9, "i_close", "ADD")
-  for _, t in pairs({ n, p, h }) do t:ClearAllPoints(); t:SetPoint("CENTER"); t:SetSize(14, 14) end
+  if b.SetDisabledTexture then stateTex(b, "SetDisabledTexture", "GetDisabledTexture", C.dim, 1, "i_close") end
+  for _, t in ipairs({ n or false, p or false, h or false }) do
+    if t and t.ClearAllPoints then t:ClearAllPoints(); t:SetPoint("CENTER"); t:SetSize(14, 14) end
+  end
+end
+-- a close button: marked where it is made (TCF:SkinMark(b, "close")), or made from WoW's UIPanelCloseButton (its
+-- click handler says so). The last guess, its picture (a path, or the file number newer clients give), is made in
+-- SkinRegion, where the walker meets the picture anyway.
+local function isCloseButton(b)
+  if TCF.SkinMarked(b, "close") then return true end
+  local oc = UIPanelCloseButton_OnClick
+  local s = oc and b.GetScript and b:GetScript("OnClick")
+  return s ~= nil and s == oc
 end
 F.SkinClose = skinClose
 
@@ -533,6 +610,7 @@ function F.SkinFrame(f)
   if kind == "StatusBar" then skinBar(f)
   elseif kind == "CheckButton" then skinCheck(f)
   elseif kind == "EditBox" then if rawget(f, "inputBox") or type(rawget(f, "Left")) == "table" then skinEdit(f) end
+  elseif kind == "Button" and not rawget(f, "fgButton") and isCloseButton(f) then skinClose(f)
   elseif kind == "Slider" then
     -- a thin dark groove with a hairline edge in place of WoW's rounded bar
     if f.SetBackdrop and f.GetBackdrop and f:GetBackdrop() then
@@ -890,6 +968,7 @@ function F.WindowFrame(win)
 
   ------------------------------------------------ the character column: the cat on a lit stage
   F.CharacterPane(win)
+  F.FixFonts()
 end
 
 -- the showcase: a dark stage lit from below, a soft gold glow behind the model, a floor, brackets in the corners
@@ -940,21 +1019,10 @@ function F.CharacterPane(win)
   F.StatCard(win)
 end
 
--- the stats under the cat: six tiles (the fight numbers) and a short list (the counts), read from the same text the
--- classic column shows (the text stays, hidden, and comes back if it ever reads differently)
+-- the stats under the cat: six tiles (the fight numbers) and a short list (the counts), from the numbers the classic
+-- column shows (UI.lua's "Stats" hook). The classic text stays under it, hidden; it shows again, and the card hides,
+-- if the numbers ever can't be read.
 local TILE_KEYS = { "Power", "DPS", "Health", "Armor", "Crit", "Item level" }
-local function parseStats(t)
-  t = tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-  local out, order = {}, {}
-  for line in (t .. "\n"):gmatch("(.-)\n") do
-    for seg in (line .. "   "):gmatch("(.-)%s%s%s*") do
-      seg = seg:gsub("^%s+", "")
-      local label, val = seg:match("^(.-):?%s+(%d.*)$")
-      if label and label ~= "" then out[label] = val; order[#order + 1] = label end
-    end
-  end
-  return out, order
-end
 function F.StatCard(win)
   local P = win.parts
   local left, stats = P.left, P.stats
@@ -990,30 +1058,44 @@ function F.StatCard(win)
     list[i] = r
   end
   card.tiles, card.list = tiles, list
+  card.stats = stats
   win.skinStatCard = card
-  local raw = stats.SetText
-  stats.SetText = function(self, txt)
-    raw(self, txt)
-    local v, order = parseStats(txt)
-    local ok = true
-    for _, k in ipairs(TILE_KEYS) do if not v[k] then ok = false end end
-    if not ok then card:Hide(); self:SetAlpha(1); return end
-    card:Show(); self:SetAlpha(0)
-    for _, k in ipairs(TILE_KEYS) do tiles[k].val:SetText(v[k]) end
-    local n = 0
-    for _, k in ipairs(order) do
-      local tile = false
-      for _, tk in ipairs(TILE_KEYS) do if tk == k then tile = true end end
-      if not tile and n < #list then
-        n = n + 1
-        local val = v[k]:gsub("%s*%((best [%d,]+)%)", "   |cff8a8780%1|r")
-        list[n].label:SetText(k); list[n].val:SetText(val); list[n]:Show()
-      end
-    end
-    for i = n + 1, #list do list[i]:Hide() end
+  -- (until the first numbers come, and whenever they can't be read, the classic text shows)
+  card:Hide()
+end
+-- UI.lua, each refresh: TCF.SkinHook("Stats", win, combatStats, gearOwned, cosmeticsOwned, cosmeticsTotal)
+local function statStrings(cs, nGear, n, total)
+  local db = TCF.db
+  local function N(v) return TCF.Commas(floor(tonumber(v) or 0)) end
+  local crit = tonumber(cs.crit)
+  if not crit then return nil end
+  local tilesV = { Power = N(cs.power), DPS = N(cs.dps), Health = N(cs.hp), Armor = N(cs.armor),
+                   Crit = string.format("%.1f%%", crit), ["Item level"] = N(cs.ilvl) }
+  local daily = db.daily or {}
+  local listV = {
+    { "Gear owned", N(nGear) },
+    { "Cosmetics", N(n) .. " / " .. N(total) },
+    { "Lifetime taps", TCF.Commas(db.taps or 0) },
+    { "TapCoins earned", TCF.Commas(db.coinsEarned or 0) },
+    { "Daily streak", N(daily.streak) .. "   |cff8a8780best " .. N(daily.best) .. "|r" },
+  }
+  return tilesV, listV
+end
+function F.Stats(win, cs, nGear, n, total)
+  local card = win and win.skinStatCard
+  if not card then return end
+  local ok, tilesV, listV = pcall(statStrings, cs or {}, nGear, n, total)
+  if not (ok and tilesV) then
+    card:Hide(); card.stats:SetAlpha(1)
+    if not ok then TCF:SkinError("Stats", tilesV) end
+    return
   end
-  local cur = stats.GetText and stats:GetText()
-  if cur and cur ~= "" then stats:SetText(cur) end
+  for _, k in ipairs(TILE_KEYS) do card.tiles[k].val:SetText(tilesV[k]) end
+  for i, r in ipairs(card.list) do
+    local e = listV[i]
+    if e then r.label:SetText(e[1]); r.val:SetText(e[2]); r:Show() else r:Hide() end
+  end
+  card:Show(); card.stats:SetAlpha(0)
 end
 
 -- the page title for the tab shown
@@ -1028,6 +1110,7 @@ end
 
 -- a tab chosen: the sidebar row lit, the title, and the page fades in
 function F.OnTab(win, i, view)
+  F.FixFonts()
   for j, b in pairs(win.navButtons or {}) do
     local on = (j == i)
     if b.selected ~= on then b.selected = on; F.NavState(b) end
@@ -1051,7 +1134,7 @@ function F.OnTab(win, i, view)
     d.page, d.t = page, 0
     d:Show()
   end
-  TCF:SkinApply(win)
+  -- (the page was walked just before, by the window's OnTabSelected: no second walk here)
 end
 
 -- after the window's layout (UI_Window.lua ApplyLayout): the sidebar in the full and narrow windows, the header rows
@@ -1165,7 +1248,7 @@ function F.FaireSwitch(sw)
     hidePill(h.lamp)
     local on = Tex(h, "BACKGROUND", 3, A .. "glow_up", C.gold[1], C.gold[2], C.gold[3], 0.35); on:SetAllPoints()
     local bar = Solid(h, "ARTWORK", 3, C.gold, 1); bar:SetPoint("BOTTOMLEFT", 0, -1); bar:SetPoint("BOTTOMRIGHT", 0, -1); bar:SetHeight(2)
-    h.lamp.SetShown = function(_, v) on:SetShown(v and true or false); bar:SetShown(v and true or false) end
+    h.lamp.SetShown = function(self, v) self.shown = v and true or false; on:SetShown(self.shown); bar:SetShown(self.shown) end
     h.lamp.SetLit = function() end
     SetFont(h.label, "btn")
     local raw = h.label.SetTextColor

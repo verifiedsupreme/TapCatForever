@@ -336,6 +336,7 @@ TCF.UI.Builders.gear = function(page, win)
   sellAll:SetPoint("BOTTOMLEFT", 12, 10)
   local bestBtn = Button(page, "Equip best", 100, 22, function() TCF:EquipBestGear(); TCF:PlaySound("click") end)
   bestBtn:SetPoint("BOTTOMRIGHT", -12, 10)   -- right side: the page arrows sit in the middle
+  if TCF.SkinMark then TCF:SkinMark(bestBtn, "primary") end   -- (look test: the main action, Skin.lua)
   Tip(bestBtn, function(tt)
     tt:AddLine("Equip best", 1, 0.82, 0)
     tt:AddLine("Puts on the gear in your bag that gives your cat the most Power, slot by slot. Only gear your cat can wear at its level.", 1, 1, 1, true)

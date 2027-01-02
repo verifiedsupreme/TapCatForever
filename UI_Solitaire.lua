@@ -258,6 +258,7 @@ function TCF.UI.CasinoSolitaire(box, win)
   for i, a in ipairs({ { "new", "New game" }, { "undo", "Undo" }, { "hint", "Hint" }, { "finish", "Finish" } }) do
     local b = U.Button(side, a[2], 102, 24, function() V:Action(a[1]) end)
     at(b, side, SX + ((i - 1) % 2) * 106, 130 + floor((i - 1) / 2) * 28)
+    if a[1] == "new" then if TCF.SkinMark then TCF:SkinMark(b, "primary") end end   -- (look test, Skin.lua)
     actions[a[1]] = b
   end
   V.actions = actions
@@ -359,6 +360,7 @@ function TCF.UI.CasinoSolitaire(box, win)
     end)
     at(b, bottom, bx, 44)
     bx = bx + a[3] + 6
+    if a[1] == "new" then if TCF.SkinMark then TCF:SkinMark(b, "primary") end end   -- (look test, Skin.lua)
     bigButton(b, 20)
     cbtns[a[1]] = b
   end

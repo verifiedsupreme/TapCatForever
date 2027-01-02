@@ -1204,12 +1204,12 @@ do
       unlock = true, reset = true, scale = true, bag = true, welcome = true, testmode = true, stats = true,
       companions = true, companion = true, pets = true, tools = true, compcam = true, mine = true,
       log = true, notices = true, abilities = true, abil = true, expeditions = true, exp = true, expedition = true,
-      chess = true }   -- (1.10.0) /tcf chess (ChessPlay.lua TCF:OpenChess)
+      chess = true, skin = true }   -- (1.10.0) /tcf chess (ChessPlay.lua TCF:OpenChess); (look test) /tcf skin (Skin.lua)
     SlashCmdList.TAPCATFOREVER = function(msg, ...)
       local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
       if WORDS[cmd] then TCF:ToggleCompendium() return end
       if not KNOWN[cmd] or (cmd == "scale" and not tonumber(arg)) then
-        TCF:Chat("/tapcat - open window | abilities | expeditions | bag | mine | chess | companions | compendium | news | log | top | feedback | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats")
+        TCF:Chat("/tapcat - open window | abilities | expeditions | bag | mine | chess | companions | compendium | news | log | top | feedback | skin | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats")
         return
       end
       return slash(msg, ...)

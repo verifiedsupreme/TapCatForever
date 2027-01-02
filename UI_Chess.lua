@@ -110,6 +110,7 @@ local function buildPrompt()
     self.left:SetText(string.format("%d s", max(0, floor(d.expires - now()))))
   end)
   f:Hide()
+  if TCF.SkinPopup then TCF.SkinPopup(f) end   -- (look test: the Forged look, Skin_forged_popups.lua)
   return f
 end
 local function inviteText(d)
@@ -305,6 +306,7 @@ function TCF.UI.ChessView(parent)
       local b = U.Button(bar, text, big and 136 or 96, big and 46 or 24, function() fn(); TCF:PlaySound("click"); V:Refresh() end)
       if big then bigButton(b, 20) end
       b.key = key
+      if key == "new" or key == "claim" then if TCF.SkinMark then TCF:SkinMark(b, "primary") end end   -- (look test, Skin.lua)
       B[key] = b
       return b
     end
@@ -424,6 +426,7 @@ function TCF.UI.ChessView(parent)
       V.setupOpen = false; V.flipOverride = false; V:Deselect(); V:Refresh()
     end)
     at(p.start, p, 12, y + 80)
+    if TCF.SkinMark then TCF:SkinMark(p.start, "primary") end   -- (look test: the main action, Skin.lua)
     p.resume = U.Button(p, "Back to your game", 170, 28, function()
       local ok, err = TCF:ChessResumeCpu()
       if not ok then if err then TCF:Notice(err, "why") end; return end

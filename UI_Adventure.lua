@@ -577,6 +577,7 @@ TCF.UI.Builders.adventure = function(page, win)
   local startText = Text(startPanel, "GameFontHighlightLarge"); startText:SetPoint("CENTER", 0, 26); startText:SetWidth(420)
   local startBtn = Button(startPanel, "Start Adventure", 170, 30, function() TCF:AdvStart(); win:Refresh() end)
   startBtn:SetPoint("TOP", startText, "BOTTOM", 0, -12)
+  if TCF.SkinMark then TCF:SkinMark(startBtn, "primary") end   -- (look test: the main action, Skin.lua)
 
   local stats = Text(page, "GameFontHighlight", nil, "LEFT"); stats:SetPoint("TOPLEFT", 18, -332); stats:SetWidth(520)
   local autoCB = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")

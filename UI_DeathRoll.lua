@@ -100,6 +100,7 @@ local function buildPrompt()
     self.left:SetText(string.format("%d s", max(0, floor(d.expires - now()))))
   end)
   f:Hide()
+  if TCF.SkinPopup then TCF.SkinPopup(f) end   -- (look test: the Forged look, Skin_forged_popups.lua)
   return f
 end
 
@@ -432,6 +433,7 @@ function TCF.UI.CasinoDeathRoll(container, win)
   v:FitStatus()
   v.action = U.Button(scene, "Start", 170, 28, function() v:Action(); end)
   v.action:SetPoint("BOTTOM", scene, "BOTTOM", 0, 10)
+  if TCF.SkinMark then TCF:SkinMark(v.action, "primary") end   -- (look test: the main action, Skin.lua)
   v.note = U.Text(scene, "GameFontHighlightSmall", nil, "LEFT"); v.note:SetPoint("BOTTOMLEFT", scene, "BOTTOMLEFT", 10, 6)
   -- (1.9.2) a little wider than the cats' offset (34%, was 27%): two lines, clear of the bet under a cat's title
   v.note:SetWidth(max(160, cw * 0.34)); v.note:SetShadowOffset(1, -1); v.note:SetAlpha(0.85)

@@ -1448,6 +1448,7 @@ function TCF:CreateWindow()
     r.reward = Text(r, "GameFontHighlight", nil, "RIGHT"); r.reward:SetPoint("TOPRIGHT", -12, -9)
     r.claim = Button(r, "Claim", 80, 22, function() if r.quest then TCF:ClaimQuest(r.quest) end end)
     r.claim:SetPoint("BOTTOMRIGHT", -10, 8)
+    if TCF.SkinMark then TCF:SkinMark(r.claim, "primary") end   -- (look test: the main action, Skin.lua)
     qRows[#qRows + 1] = r
     return r
   end
@@ -1904,6 +1905,7 @@ function TCF:CreateWindow()
       "|cffffd100Power %s|r   DPS |cffffffff%s|r   Health |cffffffff%s|r\nArmor |cffffffff%s|r   Crit |cffffffff%.1f%%|r   Item level |cffffffff%s|r\nGear owned: |cffffffff%s|r   Cosmetics: |cffffffff%s / %s|r\nLifetime taps: |cffffffff%s|r\nTapCoins earned: |cffffffff%s|r\nDaily streak: |cffffffff%s|r (best %s)",
       C(cs.power), C(cs.dps), C(cs.hp), C(cs.armor), cs.crit, C(cs.ilvl), C(nGear), C(n), C(total),
       TCF.Commas(db.taps), TCF.Commas(db.coinsEarned), C(db.daily.streak), C(db.daily.best)))
+    if TCF.skinActive then TCF.SkinHook("Stats", self, cs, nGear, n, total) end   -- (look test: a skin's stat card, Skin.lua)
     if self.tab == TAB_ACH then self:RefreshAchievements()
     elseif self.tab == TAB_QUESTS then self:RefreshQuests()
     elseif pageRefresh[self:PageIndex()] and not (self.Takeover and self:Takeover()) then pageRefresh[self:PageIndex()](true) end   -- (a takeover covers the page)

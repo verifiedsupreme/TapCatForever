@@ -118,6 +118,9 @@ RealDungeons.lua
 BossEffects.lua
 Skin.lua
 Skin_forged.lua
+Skin_forged_games.lua
+Skin_forged_pages.lua
+Skin_forged_popups.lua
 UI.lua
 UI_ModelFit.lua
 ChestReel.lua

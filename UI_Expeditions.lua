@@ -274,6 +274,7 @@ TCF.UI.Builders.expeditions = function(page, win)
         r.chance:SetText(string.format("%d%% success", floor(ex.chance * 100 + 0.5)))
         r.claim:SetText(left > 0 and "Call back" or "Claim")
         r.claim:SetEnabled(true)
+        if TCF.SkinMark then TCF:SkinMark(r.claim, "primary", left <= 0) end   -- (look test: Claim is the main action, Skin.lua)
       end
     end
     local members, n = {}, 0

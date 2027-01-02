@@ -480,6 +480,7 @@ TCF.UI.Builders.professions = function(page, win)
   -- one hand tool for every spot of the family, upgraded forever
   local toolBtn = Button(spotView, "", 196, 24, function() TCF:UpgradeTool(FAM()); win:Refresh() end)
   toolBtn:SetPoint("TOPLEFT", 14, -6 * 61 - 2)
+  if TCF.SkinMark then TCF:SkinMark(toolBtn, "primary") end   -- (look test: the main action, Skin.lua)
   -- 1.6 Hand speed: its own upgrade, kept when the business is sold
   local speedBtn = Button(spotView, "", 180, 24, function() if TCF:UpgradeSpeed(FAM()) then TCF:PlaySound("buy") end; win:Refresh() end)
   speedBtn:SetPoint("LEFT", toolBtn, "RIGHT", 6, 0)

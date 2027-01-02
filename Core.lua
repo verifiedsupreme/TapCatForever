@@ -2310,9 +2310,8 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   elseif cmd == "expeditions" or cmd == "exp" or cmd == "expedition" then TCF:OpenExpeditions()
   elseif cmd == "bag" then TCF:ToggleBag()
   elseif cmd == "skin" then
-    -- (look test) the main window's look: /tcf skin forged, /tcf skin classic (reloads the UI)
-    local key = (arg ~= "" and TCF.SKINS and TCF.SKINS[arg]) and arg or "classic"
-    if TCF.SetSkin then TCF:SetSkin(key) end
+    -- (look test) the main window's look: /tcf skin forged, /tcf skin classic (reloads the UI); /tcf skin says which
+    if TCF.SkinCommand then TCF:SkinCommand(arg) end
   elseif cmd == "mine" then TCF:OpenMine()   -- (1.9.0) the Fargodeep Claim
   elseif cmd == "chess" then TCF:OpenChess()   -- (1.10.0) the chess board (ChessPlay.lua)
   elseif cmd == "companions" or cmd == "companion" or cmd == "pets" then TCF:ToggleCompanions()

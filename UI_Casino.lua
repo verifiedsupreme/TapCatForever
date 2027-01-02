@@ -341,6 +341,7 @@ local function SlotsView(box, cv)
   S.bet = bet
   local spin = U.Button(box, "Spin", L.spinW, 34, function() S:Spin() end); at(spin, box, L.spinX, L.spinY, "TOPLEFT")
   S.spinBtn = spin
+  if TCF.SkinMark then TCF:SkinMark(spin, "primary") end   -- (look test: the main action, Skin.lua)
   -- (1.7.12) the Lucky Respin upgrade: a button until it's bought, then a small note
   local respin = U.Button(box, "", L.respinW, 22, function()
     local ok, why = TCF:BuySlotsRespin()
@@ -710,6 +711,7 @@ local function BlackjackView(box, cv)
   local bet = TCF.UI.CasinoBetChooser(box, function() cv:Refresh(true) end); at(bet, box, 24, 376, "TOPLEFT")
   B.bet = bet
   local deal = U.Button(box, "Deal", 150, 34, function() B:Deal() end); at(deal, box, 470, 384, "TOPLEFT")
+  if TCF.SkinMark then TCF:SkinMark(deal, "primary") end   -- (look test: the main action, Skin.lua)
   local btns = {}
   for i, a in ipairs({ { "hit", "Hit" }, { "stand", "Stand" }, { "double", "Double" }, { "split", "Split" } }) do
     local b = U.Button(box, a[2], 86, 30, function() B:Action(a[1]) end)

@@ -540,7 +540,7 @@ local function SetupLayout(win)
     local function box(l, t, w, h) return { l = x + l * s, r = x + (l + w) * s, t = y + t * s, b = y + (t - h) * s } end
     local spot = { win = box(0, 0, lw, lh), sw = sw, sh = sh }
     if left:IsShown() then
-      local k, cx, cy = 1, 16, -46
+      local k, cx, cy = 1, 16 + NAV, -46   -- (look test: right of a skin's sidebar)
       if self:IsCompact() then k, cx, cy = C.S, C.X + (C.CW - LEFT_W * C.S) / 2, C.PAGE_Y end
       spot.col = box(cx, cy, LEFT_W * k, LEFT_H * k)
       local sx, sy = cx + (LEFT_W - STAGE_W) / 2 * k, cy + STAGE_Y * k

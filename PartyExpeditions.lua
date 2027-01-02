@@ -829,6 +829,7 @@ local function buildPrompt()
   f.no:SetPoint("LEFT", f.yes, "RIGHT", 6, 0)
   f.left = U.Text(f, "GameFontDisableSmall", nil, "RIGHT"); f.left:SetPoint("BOTTOMRIGHT", -12, 12)
   f:Hide()
+  if TCF.SkinPopup then TCF.SkinPopup(f) end   -- (look test: the Forged look, Skin_forged_popups.lua)
   return f
 end
 

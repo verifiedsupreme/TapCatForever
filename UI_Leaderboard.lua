@@ -76,6 +76,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     page:Refresh()
   end)
   joinBtn:SetPoint("TOPLEFT", chest, "BOTTOMLEFT", 134, -18)   -- (centred on the page: 16 + 134 + 130 = 280)
+  if TCF.SkinMark then TCF:SkinMark(joinBtn, "primary") end   -- (look test: the main action, Skin.lua)
   if joinBtn.SetNormalFontObject then
     joinBtn:SetNormalFontObject("GameFontNormalLarge"); joinBtn:SetHighlightFontObject("GameFontHighlightLarge")
   end

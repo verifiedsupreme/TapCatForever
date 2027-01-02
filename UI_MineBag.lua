@@ -128,6 +128,7 @@ function TCF.UI.MineBagBuild(bagFrame, win)
   -- (final review) under the camp list, however many lines it takes (the Deep Anvil and the Assay Office add one or two)
   mb.next = U.Text(mb, "GameFontNormalSmall", "", "LEFT"); mb.next:SetPoint("TOPLEFT", mb.camp, "BOTTOMLEFT", 0, -4); mb.next:SetWidth(124)
   mb.go = U.Button(mb, "Open the camp", 124, 20, function() TCF.UI.MineOpenCamp() end); mb.go:SetPoint("TOPLEFT", 384, -184)
+  if TCF.SkinMark then TCF:SkinMark(mb.go, "primary") end   -- (look test: the main action, Skin.lua)
   -- (1.9.1) Sell at Gilly's: the mine opens with the cat at her stall
   mb.left = U.Button(mb, "Sell at Gilly's", 124, 20, function() TCF.UI.MineSellAtGilly(nil) end); mb.left:SetPoint("TOPLEFT", 384, -212)
   U.Tip(mb.left, function(tt)
